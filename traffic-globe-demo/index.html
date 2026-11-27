@@ -1,0 +1,1768 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Lokalise Traffic Globe</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<script>
+{
+  const hashTheme = new URLSearchParams(location.hash.slice(1)).get("theme");
+  let savedTheme = null;
+  try { savedTheme = localStorage.getItem("theme"); } catch {}
+  const theme = ["auto", "light", "dark"].includes(hashTheme) ? hashTheme : savedTheme;
+  if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme;
+}
+</script>
+<style>
+:root {
+  color-scheme: light;
+  --page: #f9f9f7;
+  --surface: #fcfcfb;
+  --ink: #0b0b0b;
+  --ink-2: #52514e;
+  --muted: #6f6d68;
+  --grid: #e1e0d9;
+  --axis: #c3c2b7;
+  --border: rgba(11, 11, 11, 0.10);
+  --api: #2a78d6;
+  --app: #eb6834;
+  --ota: #1baf7a;
+  --other: #757575;
+  --crit: #d03b3b;
+  --ok: #006300;
+  --warn: #9a5b13;
+  --ocean: #dfeaf2;
+  --land: #f5f2e9;
+  --land-low: #e9e4f3;
+  --land-hot: #ab9cd8;
+  --coast: rgba(58, 50, 84, 0.28);
+  --graticule: rgba(38, 72, 104, 0.10);
+  --arc-halo: rgba(255, 255, 255, 0.7);
+  --hub-glow: rgba(11, 11, 11, 0.16);
+  --night: rgba(30, 42, 74, 0.025);
+  --lights: #d99a00;
+  --lights-core: #fff8d6;
+  --lights-alpha: 1;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --page: #0d0d0d;
+    --surface: #1a1a19;
+    --ink: #f0efec;
+    --ink-2: #c3c2b7;
+    --muted: #898781;
+    --grid: #2c2c2a;
+    --axis: #383835;
+    --border: rgba(255, 255, 255, 0.10);
+    --api: #3987e5;
+    --app: #d95926;
+    --ota: #199e70;
+    --other: #a0a0a0;
+    --crit: #d03b3b;
+    --ok: #0ca30c;
+    --warn: #fab219;
+    --ocean: #121212;
+    --land: #262625;
+    --land-low: #2e2749;
+    --land-hot: #7767bd;
+    --coast: #0d0d0d;
+    --graticule: rgba(255, 255, 255, 0.05);
+    --arc-halo: transparent;
+    --hub-glow: rgba(240, 239, 236, 0.22);
+    --night: rgba(4, 10, 32, 0.042);
+    --lights: #ffc970;
+    --lights-core: #fff6e0;
+    --lights-alpha: 0.6;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #0d0d0d;
+  --surface: #1a1a19;
+  --ink: #f0efec;
+  --ink-2: #c3c2b7;
+  --muted: #898781;
+  --grid: #2c2c2a;
+  --axis: #383835;
+  --border: rgba(255, 255, 255, 0.10);
+  --api: #3987e5;
+  --app: #d95926;
+  --ota: #199e70;
+  --other: #a0a0a0;
+  --crit: #d03b3b;
+  --ok: #0ca30c;
+  --warn: #fab219;
+  --ocean: #121212;
+  --land: #262625;
+  --land-low: #2e2749;
+  --land-hot: #7767bd;
+  --coast: #0d0d0d;
+  --graticule: rgba(255, 255, 255, 0.05);
+  --arc-halo: transparent;
+  --hub-glow: rgba(240, 239, 236, 0.22);
+  --night: rgba(4, 10, 32, 0.042);
+  --lights: #ffc970;
+  --lights-core: #fff6e0;
+  --lights-alpha: 0.6;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  background: var(--page);
+  color: var(--ink);
+  font: 14px/1.5 "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  display: flex;
+  flex-direction: column;
+}
+.mono, .num { font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace; }
+.num { font-variant-numeric: tabular-nums; }
+
+header.top {
+  display: flex;
+  align-items: center;
+  gap: 16px 24px;
+  flex-wrap: wrap;
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--border);
+}
+.eyebrow {
+  font: 500 11.5px/1.2 "IBM Plex Mono", monospace;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+h1 { margin: 2px 0 0; font-size: 20px; font-weight: 600; }
+.status { display: flex; align-items: baseline; gap: 10px; }
+.flag { font: 600 11.5px/1 "IBM Plex Mono", monospace; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.flag.ok { color: var(--ok); }
+.flag.warn { color: var(--warn); }
+.flag.bad { color: var(--crit); }
+.flag::before { content: "●"; margin-right: 6px; }
+.status { cursor: help; }
+.podinfo { font-size: 12px; color: var(--muted); }
+.podinfo.short { color: var(--warn); }
+.controls { margin-left: auto; display: flex; gap: 10px; flex-wrap: wrap; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+.seg button, button.ghost {
+  font: 500 12.5px/1 "IBM Plex Sans", sans-serif;
+  color: var(--ink-2);
+  background: transparent;
+  border: 0;
+  padding: 7px 12px;
+  cursor: pointer;
+}
+button.ghost { border: 1px solid var(--border); border-radius: 6px; }
+.seg button + button { border-left: 1px solid var(--border); }
+.seg button[aria-pressed="true"], button.ghost[aria-pressed="true"] { background: var(--surface); color: var(--ink); }
+.seg button:hover, button.ghost:hover { color: var(--ink); }
+.chips button { display: inline-flex; align-items: center; gap: 5px; padding: 7px 10px; }
+.chips .dot { margin-right: 0; }
+.chips button[aria-pressed="false"] .dot { opacity: 0.3; }
+.chips .rate { color: var(--muted); font-size: 11.5px; }
+
+main {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 400px;
+}
+.map-wrap { position: relative; min-height: 0; overflow: hidden; }
+#map { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+#map.dragging { cursor: grabbing; }
+
+.map-legend {
+  position: absolute;
+  left: 16px;
+  bottom: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--ink-2);
+  pointer-events: none;
+}
+.key { display: inline-flex; align-items: center; gap: 6px; margin-right: 14px; }
+.swatch { width: 18px; height: 0; border-top: 2px solid currentColor; }
+.swatch.dash { border-top-style: dashed; }
+.ramp { width: 120px; height: 8px; border-radius: 2px; background: linear-gradient(90deg in lab, var(--land-low), var(--land-hot)); }
+.note-sampled { color: var(--muted); }
+
+.tip {
+  position: absolute;
+  pointer-events: none;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 8px 10px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
+  white-space: nowrap;
+  z-index: 2;
+}
+.tip b { font-weight: 600; }
+.tip .row { display: flex; justify-content: space-between; gap: 16px; color: var(--ink-2); }
+.tip .row span:last-child { color: var(--ink); font-family: "IBM Plex Mono", monospace; }
+
+aside.panel {
+  border-left: 1px solid var(--border);
+  overflow-y: auto;
+  padding: 16px 20px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+aside.panel > * { flex-shrink: 0; }
+h2 {
+  margin: 0 0 8px;
+  font: 500 11.5px/1.3 "IBM Plex Mono", monospace;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--border); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.kpi { background: var(--page); padding: 12px; }
+.kpi .label { font-size: 12px; color: var(--muted); }
+.window { white-space: nowrap; }
+.kpi .value { font-size: 26px; font-weight: 600; line-height: 1.2; margin-top: 2px; }
+.kpi .sub { font-size: 12px; color: var(--ink-2); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; vertical-align: 0; }
+
+.legend { display: flex; flex-wrap: wrap; gap: 0 14px; font-size: 12px; color: var(--ink-2); margin-bottom: 4px; }
+#chart { position: relative; }
+#chart svg { display: block; overflow: visible; }
+#chart .gridline { stroke: var(--grid); stroke-width: 1; }
+#chart .baseline { stroke: var(--axis); stroke-width: 1; }
+#chart .tick { fill: var(--muted); font: 11px "IBM Plex Mono", monospace; }
+#chart .line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+#chart .endlabel { fill: var(--ink-2); font: 500 11.5px "IBM Plex Mono", monospace; }
+#chart .cross { stroke: var(--axis); stroke-width: 1; }
+
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th {
+  text-align: left;
+  font: 500 11px "IBM Plex Mono", monospace;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted);
+  border-bottom: 1px solid var(--ink-2);
+  padding: 4px 6px 6px 0;
+}
+td { border-bottom: 1px solid var(--grid); padding: 5px 6px 5px 0; vertical-align: middle; }
+td:first-child { font-weight: 500; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+th.r, td.r { text-align: right; }
+.split { display: flex; gap: 2px; height: 8px; width: 100%; min-width: 60px; }
+.split span { display: block; height: 100%; border-radius: 2px; min-width: 0; }
+.crit-n { color: var(--crit); }
+.empty { color: var(--muted); font-size: 13px; padding: 8px 0; }
+
+.foot { font-size: 12px; color: var(--muted); margin: 0; line-height: 1.5; }
+.foot a { color: var(--ink-2); }
+
+.tv-title, #tv-exit { display: none; }
+body.tv header.top, body.tv .foot { display: none; }
+body.tv aside.panel { overflow: hidden; }
+@media (min-width: 901px) {
+  body.tv main { grid-template-columns: minmax(0, 1fr) clamp(380px, 26vw, 620px); }
+}
+body.tv .tv-title, body.tv .map-legend { left: clamp(16px, 3vh, 40px); }
+body.tv .tv-title {
+  display: block;
+  position: absolute;
+  top: clamp(14px, 2.6vh, 36px);
+  pointer-events: none;
+}
+.tv-title h2 { margin: 0; font: 600 clamp(18px, 2.6vh, 32px)/1.2 "IBM Plex Sans", sans-serif; letter-spacing: 0; text-transform: none; color: var(--ink); }
+.tv-title .status { margin-top: 0.5vh; font-size: clamp(12px, 1.6vh, 19px); }
+.tv-title .flag, .tv-title .podinfo { font-size: inherit; }
+body.tv .map-legend { bottom: clamp(14px, 2.6vh, 36px); font-size: clamp(12px, 1.5vh, 17px); }
+body.tv #lights-note, body.tv #night-note, body.tv #sampled { display: none; }
+body.tv #tv-exit {
+  display: block;
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  z-index: 3;
+  background: var(--surface);
+  transition: opacity 0.3s;
+}
+body.tv.tv-idle #tv-exit:not(:focus-visible) { opacity: 0; }
+body.tv.tv-idle, body.tv.tv-idle * { cursor: none !important; }
+
+@media (max-width: 900px) {
+  main { grid-template-columns: 1fr; grid-template-rows: 62vh auto; }
+  aside.panel { border-left: 0; border-top: 1px solid var(--border); overflow: visible; padding: 16px; }
+  header.top { padding: 12px 16px; }
+  .controls { margin-left: 0; }
+  body { display: block; }
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <div>
+    <div class="eyebrow">envoy-proxy-external + envoy-proxy-ota · live-lok-k8s-main</div>
+    <h1>Lokalise traffic, live</h1>
+  </div>
+  <div class="status" id="status">
+    <span id="flag" class="flag" aria-live="polite">Connecting</span>
+    <span id="podinfo" class="podinfo mono"></span>
+  </div>
+  <div class="controls">
+    <div class="seg chips" role="group" aria-label="Services">
+      <button data-svc="api" aria-pressed="true"><span class="dot" style="background:var(--api)"></span>api<span class="rate num">–</span></button>
+      <button data-svc="app" aria-pressed="true"><span class="dot" style="background:var(--app)"></span>app<span class="rate num">–</span></button>
+      <button data-svc="ota" aria-pressed="true"><span class="dot" style="background:var(--ota)"></span>ota<span class="rate num">–</span></button>
+      <button data-svc="other" aria-pressed="true" title="Every host except api, app and ota. Breakdown in the side panel."><span class="dot" style="background:var(--other)"></span>other<span class="rate num">–</span></button>
+    </div>
+    <div class="seg" role="group" aria-label="Projection">
+      <button data-proj="globe" aria-pressed="true">Globe</button>
+      <button data-proj="flat" aria-pressed="false">Flat</button>
+    </div>
+    <button id="spin" class="ghost" aria-pressed="true">Spin</button>
+    <button id="night" class="ghost" aria-pressed="true" title="Shade the part of the world where it is night now">Night</button>
+    <button id="lights" class="ghost" aria-pressed="true" title="City lights per country, more and brighter with req/s">Lights</button>
+    <button id="arcs" class="ghost" aria-pressed="false" title="Draw arcs as responses flying from eu-central-1 to clients">Arcs out</button>
+    <div class="seg" role="group" aria-label="Theme">
+      <button data-theme-choice="auto" aria-pressed="true">Auto</button>
+      <button data-theme-choice="light" aria-pressed="false">Light</button>
+      <button data-theme-choice="dark" aria-pressed="false">Dark</button>
+    </div>
+    <button id="tv" class="ghost" aria-pressed="false" title="Fullscreen map for a wall screen. Esc exits.">TV</button>
+  </div>
+</header>
+
+<main>
+  <section class="map-wrap" id="mapwrap">
+    <canvas id="map" aria-label="World map of live requests to Lokalise services"></canvas>
+    <div id="maptip" class="tip" hidden></div>
+    <div class="tv-title">
+      <h2>Lokalise traffic, live</h2>
+      <div class="status">
+        <span id="tv-flag" class="flag">Connecting</span>
+        <span id="tv-podinfo" class="podinfo mono"></span>
+      </div>
+    </div>
+    <button id="tv-exit" class="ghost">Exit TV</button>
+    <div class="map-legend">
+      <div>
+        <span class="key" data-series="api" style="color:var(--api)"><span class="swatch"></span><span style="color:var(--ink-2)">api</span></span>
+        <span class="key" data-series="app" style="color:var(--app)"><span class="swatch"></span><span style="color:var(--ink-2)">app</span></span>
+        <span class="key" data-series="ota" style="color:var(--ota)"><span class="swatch"></span><span style="color:var(--ink-2)">ota</span></span>
+        <span class="key" data-series="other" style="color:var(--other)"><span class="swatch"></span><span style="color:var(--ink-2)">other</span></span>
+        <span class="key" style="color:var(--crit)"><span class="swatch dash"></span><span style="color:var(--ink-2)">5xx</span></span>
+      </div>
+      <div class="key"><span>Requests, last 60 s: fewer</span><span class="ramp"></span><span>more</span></div>
+      <div id="lights-note" hidden>Lights: requests per country, brightest at night</div>
+      <div id="night-note" hidden></div>
+      <div class="note-sampled" id="sampled">Each arc is one request, flying to eu-central-1. Requests from within ~470 km of Frankfurt pulse in place.</div>
+    </div>
+  </section>
+
+  <aside class="panel">
+    <div class="kpis">
+      <div class="kpi"><div class="label">Requests / s <span class="window">·&nbsp;10&nbsp;s</span></div><div class="value num" id="k-rps">–</div><div class="sub num" id="k-rps-sub">&nbsp;</div></div>
+      <div class="kpi" id="k-cc-tile"><div class="label">Countries &amp; territories <span class="window">·&nbsp;60&nbsp;s</span></div><div class="value num" id="k-cc">–</div><div class="sub" id="k-cc-sub">&nbsp;</div></div>
+      <div class="kpi"><div class="label">5xx share <span class="window">·&nbsp;60&nbsp;s</span></div><div class="value num" id="k-5xx">–</div><div class="sub num" id="k-4xx">&nbsp;</div></div>
+      <div class="kpi"><div class="label">Median duration <span class="window">·&nbsp;60&nbsp;s</span></div><div class="value num" id="k-ms">–</div><div class="sub num" id="k-req60">&nbsp;</div></div>
+    </div>
+
+    <section>
+      <h2>Requests / s · last 5 min<span id="chart-scale"></span></h2>
+      <div class="legend" id="chart-legend">
+        <span data-series="api"><span class="dot" style="background:var(--api)"></span>api</span>
+        <span data-series="app"><span class="dot" style="background:var(--app)"></span>app</span>
+        <span data-series="ota"><span class="dot" style="background:var(--ota)"></span>ota</span>
+        <span data-series="other"><span class="dot" style="background:var(--other)"></span>other</span>
+      </div>
+      <div id="chart"></div>
+    </section>
+
+    <section>
+      <h2>Top countries · last 60 s</h2>
+      <table>
+        <thead><tr><th>Country</th><th class="r">req/s</th><th style="width:34%">By service</th><th class="r">5xx</th></tr></thead>
+        <tbody id="top"></tbody>
+      </table>
+    </section>
+
+    <section id="other-hosts-section" hidden>
+      <h2>Other hosts · last 60 s</h2>
+      <table>
+        <thead><tr><th>Host</th><th class="r">req/s</th><th style="width:34%">Share</th></tr></thead>
+        <tbody id="other-hosts"></tbody>
+      </table>
+    </section>
+
+    <p class="foot">
+      <span id="geo-source"></span> Arc origins are random points inside the country, not real locations.
+      Client IPs are resolved inside the streamer and never reach this page.
+    </p>
+  </aside>
+</main>
+
+<script type="application/json" id="demo-profile">{"countries":{"api":{"AD":2e-05,"AE":0.00179,"AF":0.00013,"AL":0.00013,"AM":0.00022,"AO":0.00013,"AR":0.00133,"AT":0.00059,"AU":0.01429,"AW":0.00032,"AZ":0.00083,"BA":0.00013,"BD":0.00313,"BE":0.01517,"BG":0.00029,"BH":0.00034,"BI":3e-05,"BM":2e-05,"BN":5e-05,"BO":0.00013,"BR":0.00755,"BS":0.0001,"BW":3e-05,"BY":3e-05,"CA":0.0118,"CD":3e-05,"CH":0.00301,"CI":0.00013,"CL":0.00115,"CM":3e-05,"CN":0.00083,"CO":0.00173,"CR":0.0001,"CY":0.00027,"CZ":0.00101,"DE":0.17065,"DJ":3e-05,"DK":0.00254,"DO":0.00014,"DZ":0.00161,"EC":0.00061,"EE":0.00013,"EG":0.02537,"ES":0.00398,"ET":0.00078,"FI":0.00233,"FO":2e-05,"FR":0.02042,"GA":3e-05,"GB":0.11805,"GD":3e-05,"GE":0.00048,"GH":0.00032,"GR":0.00064,"GT":0.00032,"HK":0.00345,"HN":3e-05,"HR":0.00032,"HU":0.00029,"ID":0.00585,"IE":0.07074,"IL":0.00093,"IN":0.06158,"IQ":0.00214,"IS":0.0038,"IT":0.00153,"JM":0.00021,"JO":0.00027,"JP":0.02344,"KE":0.0005,"KG":3e-05,"KH":0.00019,"KR":0.01549,"KW":0.00053,"KZ":0.0015,"LB":2e-05,"LC":5e-05,"LK":0.00078,"LR":0.00016,"LS":3e-05,"LT":0.0003,"LU":0.00457,"LV":0.00032,"LY":0.00024,"MA":0.00066,"MD":0.0003,"ME":6e-05,"MG":0.0001,"MK":0.00018,"MM":0.00019,"MN":0.00024,"MO":3e-05,"MT":6e-05,"MU":3e-05,"MV":0.0001,"MX":0.00286,"MY":0.00134,"MZ":5e-05,"NG":0.00098,"NI":3e-05,"NL":0.03949,"NO":0.00238,"NP":0.00037,"NZ":0.0004,"OM":0.00061,"PA":3e-05,"PE":0.00048,"PF":6e-05,"PH":0.00179,"PK":0.0067,"PL":0.0107,"PS":0.0001,"PT":0.00257,"PY":0.0001,"QA":0.00051,"RE":6e-05,"RO":0.00054,"RS":0.00024,"RU":0.0005,"SA":0.01928,"SD":6e-05,"SE":0.0126,"SG":0.12361,"SI":8e-05,"SK":0.00046,"SL":6e-05,"SN":6e-05,"SO":6e-05,"SV":3e-05,"TG":3e-05,"TH":0.00118,"TJ":0.0001,"TL":3e-05,"TM":5e-05,"TN":0.00021,"TR":0.01752,"TT":2e-05,"TW":0.00106,"TZ":3e-05,"UA":0.01831,"UG":0.0001,"US":0.10978,"UY":0.00019,"UZ":0.00082,"VN":0.0032,"XK":3e-05,"YE":0.00054,"ZA":0.00085,"ZW":0.00016},"app":{"AD":8e-05,"AE":0.00155,"AM":0.00042,"AR":0.04377,"AT":0.00273,"AU":0.00042,"AZ":0.00075,"BD":0.00017,"BE":0.00273,"BG":0.01795,"BH":8e-05,"BR":0.02843,"CA":0.04532,"CH":0.00981,"CL":0.0005,"CN":0.00734,"CO":0.00289,"CY":0.0047,"CZ":0.04096,"DE":0.11623,"DK":0.00738,"DO":8e-05,"EC":8e-05,"EE":0.00201,"EG":0.0034,"ES":0.07027,"ET":0.01945,"FI":0.00189,"FR":0.04918,"GB":0.02621,"GE":0.01124,"GR":0.00298,"GT":0.00109,"HK":0.00113,"HN":4e-05,"HR":0.02285,"HU":0.00164,"ID":0.00117,"IE":0.00742,"IL":0.00453,"IN":0.04428,"IQ":8e-05,"IS":0.00025,"IT":0.0257,"JO":0.00021,"JP":0.006,"KE":0.00034,"KG":0.00017,"KR":0.02021,"KZ":0.00017,"LT":0.00252,"LV":0.00415,"MA":0.00017,"MD":0.00084,"ME":8e-05,"MG":0.00038,"MK":0.00092,"MT":0.00017,"MX":0.03514,"MY":0.00046,"NG":0.00017,"NL":0.04851,"NO":0.00893,"NZ":0.00038,"PA":0.00025,"PE":8e-05,"PH":0.00235,"PK":0.01677,"PL":0.0265,"PT":0.05321,"QA":8e-05,"RO":0.0039,"RS":0.00935,"RU":8e-05,"SA":0.00159,"SE":0.03514,"SG":0.00201,"SI":0.00403,"SK":0.00491,"TH":0.00495,"TR":0.00231,"TW":0.00289,"UA":0.01589,"US":0.05031,"UY":0.00038,"UZ":0.00034,"VC":0.00025,"VN":0.00126,"XK":8e-05},"ota":{"AD":6e-05,"AE":0.00559,"AF":0.00013,"AG":3e-05,"AI":0.0,"AL":0.00021,"AM":0.00032,"AO":0.0001,"AR":0.01092,"AS":0.0,"AT":0.00287,"AU":0.00114,"AW":2e-05,"AX":0.0,"AZ":0.02699,"BA":0.00042,"BB":5e-05,"BD":0.00079,"BE":0.008,"BF":0.00113,"BG":0.00572,"BH":0.00252,"BI":0.0001,"BJ":0.00388,"BL":0.0,"BM":1e-05,"BN":5e-05,"BO":9e-05,"BQ":2e-05,"BR":0.01099,"BS":4e-05,"BT":4e-05,"BW":6e-05,"BY":0.00019,"BZ":1e-05,"CA":0.01298,"CD":0.00062,"CF":5e-05,"CG":0.00035,"CH":0.00363,"CI":0.00129,"CK":0.0,"CL":0.00229,"CM":0.00124,"CN":0.00131,"CO":0.00895,"CR":0.00025,"CU":3e-05,"CV":4e-05,"CW":8e-05,"CY":0.00043,"CZ":0.01314,"DE":0.07588,"DJ":2e-05,"DK":0.00424,"DM":1e-05,"DO":0.00028,"DZ":0.00488,"EC":0.00105,"EE":0.00046,"EG":0.02688,"ES":0.01555,"ET":0.00082,"FI":0.00321,"FJ":1e-05,"FK":0.0,"FO":3e-05,"FR":0.03264,"GA":0.00089,"GB":0.05782,"GD":1e-05,"GE":0.0003,"GF":2e-05,"GG":4e-05,"GH":0.00469,"GI":2e-05,"GL":1e-05,"GM":0.00055,"GN":0.0005,"GP":8e-05,"GQ":7e-05,"GR":0.00298,"GT":0.0004,"GU":0.0,"GW":8e-05,"GY":4e-05,"HK":0.00194,"HN":0.0001,"HR":0.00342,"HT":3e-05,"HU":0.00246,"ID":0.00862,"IE":0.00364,"IL":0.00327,"IM":5e-05,"IN":0.01106,"IO":0.0,"IQ":0.02582,"IR":0.00304,"IS":0.00152,"IT":0.04142,"JE":8e-05,"JM":0.00026,"JO":0.00127,"JP":0.00162,"KE":0.00554,"KG":0.00017,"KH":9e-05,"KI":0.0,"KM":1e-05,"KN":0.0,"KR":0.00158,"KW":0.00149,"KY":2e-05,"KZ":0.00594,"LA":4e-05,"LB":0.00041,"LC":2e-05,"LI":1e-05,"LK":0.00636,"LR":0.00026,"LS":1e-05,"LT":0.00068,"LU":0.00035,"LV":0.00054,"LY":0.00063,"MA":0.00233,"MC":3e-05,"MD":0.00359,"ME":9e-05,"MF":0.0,"MG":4e-05,"MH":0.0,"MK":0.0002,"ML":0.00028,"MM":0.00017,"MN":3e-05,"MO":6e-05,"MQ":2e-05,"MR":0.0001,"MS":0.0,"MT":0.00033,"MU":0.00026,"MV":0.00016,"MW":0.00029,"MX":0.00654,"MY":0.00498,"MZ":7e-05,"NA":0.0001,"NC":2e-05,"NE":0.00035,"NG":0.01045,"NI":7e-05,"NL":0.05614,"NO":0.00653,"NP":0.00039,"NZ":0.00041,"OM":0.00108,"PA":0.00014,"PE":0.00258,"PF":3e-05,"PG":1e-05,"PH":0.00784,"PK":0.00216,"PL":0.06831,"PR":0.00036,"PS":0.00014,"PT":0.00914,"PW":1e-05,"PY":0.00023,"QA":0.00066,"RE":7e-05,"RO":0.01745,"RS":0.00105,"RU":0.00661,"RW":0.0002,"SA":0.11731,"SB":0.0,"SC":1e-05,"SD":0.00067,"SE":0.01707,"SG":0.00295,"SH":0.0,"SI":0.00366,"SK":0.00652,"SL":0.00023,"SM":1e-05,"SN":0.00154,"SO":0.00023,"SR":4e-05,"SS":0.00018,"ST":2e-05,"SV":9e-05,"SX":1e-05,"SY":0.00068,"SZ":2e-05,"TC":0.0,"TD":0.00023,"TG":0.00511,"TH":0.00448,"TJ":0.00053,"TL":0.0,"TM":1e-05,"TN":0.00129,"TO":2e-05,"TR":0.00459,"TT":0.00017,"TW":0.00264,"TZ":0.0004,"UA":0.02888,"UG":0.00131,"US":0.07334,"UY":8e-05,"UZ":0.00788,"VC":0.0,"VE":0.00076,"VG":1e-05,"VI":0.0,"VN":0.00047,"VU":0.0,"WS":1e-05,"XK":9e-05,"YE":0.00042,"YT":0.0,"ZA":0.00525,"ZM":0.00061,"ZW":0.00061},"other":{"AE":0.00599,"AT":0.00043,"BE":0.00043,"BR":0.04321,"CA":0.00749,"CH":0.00856,"CN":0.00642,"CZ":0.0015,"DE":0.23594,"ES":0.0077,"FI":0.00642,"FR":0.0907,"GB":0.00984,"HR":0.00513,"HU":0.00428,"IE":0.12834,"IN":0.00214,"IT":0.00107,"KR":0.00385,"MX":0.00749,"NL":0.00556,"PA":0.00513,"PL":0.00064,"PT":0.0092,"RO":0.00043,"SE":0.01797,"SG":0.00021,"SI":0.00021,"TH":0.00021,"UA":0.00535,"US":0.10524,"UY":0.00171,"VN":0.00171,"XX":0.26952}},"latency":{"api":[0.1162,0.0059,0.156,0.2413,0.301,0.0967,0.0646,0.0156,0.0022,0.0001,0.0005],"app":[0.1987,0.0156,0.1922,0.2582,0.1223,0.0601,0.0203,0.0077,0.0041,0.0033,0.1177],"ota":[0.9981,0.0012,0.0003,0.0003,0.0,0.0,0.0,0.0,0.0,0.0,0.0],"other":[0.8896,0.0507,0.0379,0.0154,0.0041,0.0006,0.0013,0.0002,0.0,0.0002,0.0]},"other_hosts":{"(IP address)":0.32,"adobe-xd-api.lokalise.com":0.01,"figma-api.lokalise.com":0.035,"lokapot.lokalise.com":0.039,"maestro.lokalise.com":0.012,"maven.lokalise.com":0.07,"mcp.lokalise.com":0.503,"review-center-backend.lokalise.com":0.01},"rates":{"api":100,"app":100,"ota":2000,"other":10},"statuses":{"api":{"0":0.0003,"1":0.0,"2":0.6775,"3":0.1072,"4":0.215},"app":{"0":0.0005,"1":0.1382,"2":0.8373,"3":0.0143,"4":0.0097},"ota":{"0":0.0021,"2":0.8568,"3":0.0,"4":0.1411},"other":{"2":0.7957,"3":0.0537,"4":0.1506}}}</script>
+<script type="module">
+import * as d3 from "https://cdn.jsdelivr.net/npm/d3@7.9.0/+esm";
+import * as topojson from "https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/+esm";
+
+const FRA = [8.68, 50.11];
+const WINDOW_S = 60;
+const CHART_S = 300;
+const MAX_TICKS = 600;
+const ARC_BUDGET_PER_S = 120;
+const SERVICES = ["api", "app", "ota", "other"];
+const MAX_LIVE_ARCS = 700;
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+const parseServices = (text) => SERVICES.filter((svc) => (text || "").split(",").includes(svc));
+const hashParams = () => new URLSearchParams(location.hash.slice(1));
+const servicesInHash = () => parseServices(hashParams().get("svc"));
+const tvInHash = () => hashParams().has("tv");
+const demoInHash = () => hashParams().has("demo");
+const SWITCHES = ["night", "lights", "spin"];
+const SAVED_SWITCHES = ["night", "lights"];
+const ON_OFF = ["on", "off"];
+const HASH_CHOICES = { theme: ["auto", "light", "dark"], view: ["globe", "flat"], night: ON_OFF, lights: ON_OFF, spin: ON_OFF, arcs: ["in", "out"] };
+function hashChoice(key) {
+  const value = hashParams().get(key);
+  return HASH_CHOICES[key].includes(value) ? value : null;
+}
+function loadServices() {
+  const fromHash = servicesInHash();
+  if (fromHash.length) return fromHash;
+  let saved = null;
+  try { saved = localStorage.getItem("services"); } catch {}
+  const fromStorage = parseServices(saved);
+  return fromStorage.length ? fromStorage : SERVICES;
+}
+function loadSwitch(key) {
+  const fromHash = hashChoice(key);
+  if (fromHash) return fromHash === "on";
+  let saved = null;
+  try { saved = localStorage.getItem(key); } catch {}
+  return saved !== "off";
+}
+function loadArcDirection() {
+  let saved = null;
+  try { saved = localStorage.getItem("arcs"); } catch {}
+  return hashChoice("arcs") || (saved === "out" ? "out" : "in");
+}
+
+const state = {
+  services: new Set(loadServices()),
+  theme: document.documentElement.dataset.theme || "auto",
+  proj: hashChoice("view") || "globe",
+  spin: hashChoice("spin") ? hashChoice("spin") === "on" : !reducedMotion,
+  night: loadSwitch("night"),
+  lights: loadSwitch("lights"),
+  arcs: loadArcDirection(),
+  tv: tvInHash(),
+  demoFlag: demoInHash(),
+  demo: false,
+  ticks: [],
+  names: new Map(),
+  pods: 0,
+  lastTickAt: 0,
+  connected: false,
+  agg: null,
+};
+
+const svcOk = (svc) => state.services.has(svc);
+const selectedServices = () => SERVICES.filter(svcOk);
+const zeroPerService = () => Object.fromEntries(SERVICES.map((svc) => [svc, 0]));
+const serviceDot = (svc) => `<span class="dot" style="background:var(--${svc})"></span>`;
+
+const chips = document.querySelectorAll("[data-svc]");
+function showSelection() {
+  chips.forEach((chip) => chip.setAttribute("aria-pressed", String(svcOk(chip.dataset.svc))));
+  document.querySelectorAll("[data-series]").forEach((el) => { el.style.display = svcOk(el.dataset.series) ? "" : "none"; });
+}
+showSelection();
+
+const canvas = document.getElementById("map");
+const ctx = canvas.getContext("2d");
+const mapWrap = document.getElementById("mapwrap");
+const mapTip = document.getElementById("maptip");
+
+const LIGHT_RADIUS = 5;
+const LIGHT_SPRITE_SCALE = 3;
+function renderLightSprite(core, glow) {
+  const sprite = document.createElement("canvas");
+  const radius = LIGHT_RADIUS * LIGHT_SPRITE_SCALE;
+  sprite.width = sprite.height = radius * 2;
+  const spriteCtx = sprite.getContext("2d");
+  const transparent = d3.color(glow).copy({ opacity: 0 });
+  const falloff = spriteCtx.createRadialGradient(radius, radius, 0, radius, radius, radius);
+  falloff.addColorStop(0, core);
+  falloff.addColorStop(0.16, core);
+  falloff.addColorStop(0.38, d3.color(glow).copy({ opacity: 0.6 }));
+  falloff.addColorStop(0.7, d3.color(glow).copy({ opacity: 0.14 }));
+  falloff.addColorStop(1, transparent);
+  spriteCtx.fillStyle = falloff;
+  spriteCtx.fillRect(0, 0, radius * 2, radius * 2);
+  return sprite;
+}
+
+let colors = {};
+let lightSprite = null;
+function readColors() {
+  const style = getComputedStyle(document.documentElement);
+  const get = (name) => style.getPropertyValue(name).trim();
+  colors = {
+    ocean: get("--ocean"), land: get("--land"), landHot: get("--land-hot"), coast: get("--coast"),
+    graticule: get("--graticule"), ink: get("--ink"), muted: get("--muted"),
+    api: get("--api"), app: get("--app"), ota: get("--ota"), other: get("--other"),
+    crit: get("--crit"), arcHalo: get("--arc-halo"), night: get("--night"), page: get("--page"),
+    dark: style.colorScheme === "dark", lightsAlpha: +get("--lights-alpha"),
+  };
+  landColor = d3.interpolateLab(get("--land-low"), colors.landHot);
+  lightSprite = renderLightSprite(get("--lights-core"), get("--lights"));
+  const hubGlow = d3.color(get("--hub-glow"));
+  hubGlowStops = [[0, hubGlow], [0.5, hubGlow.copy({ opacity: hubGlow.opacity * 0.45 })], [1, hubGlow.copy({ opacity: 0 })]]
+    .map(([offset, color]) => [offset, color.formatRgb()]);
+}
+let landColor = () => "#888";
+let hubGlowStops = [];
+readColors();
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { readColors(); recolorCountries(); });
+
+const [world, countryMeta] = await Promise.all([
+  d3.json("https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-110m.json"),
+  d3.json("https://cdn.jsdelivr.net/npm/world-countries@5.1.0/countries.json"),
+]);
+const features = topojson.feature(world, world.objects.countries).features;
+const borders = topojson.mesh(world, world.objects.countries, (a, b) => a !== b);
+const graticule = d3.geoGraticule10();
+const featureById = new Map(features.map((f) => [f.id, f]));
+
+const geo = new Map();
+const codeByFeature = new Map();
+for (const c of countryMeta) {
+  const feature = c.ccn3 ? featureById.get(String(c.ccn3).padStart(3, "0")) : undefined;
+  const center = [c.latlng[1], c.latlng[0]];
+  const sigma = feature ? Math.min(8, Math.max(0.4, Math.sqrt(d3.geoArea(feature)) * 180 / Math.PI * 0.22)) : 0.15;
+  geo.set(c.cca2, { feature, center, sigma, name: c.name.common, unMember: c.unMember === true });
+  if (feature) codeByFeature.set(feature, c.cca2);
+}
+
+const pools = new Map();
+function gaussian() {
+  return Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 * Math.PI * Math.random());
+}
+function jitter([lon, lat], sigma) {
+  const newLat = Math.max(-85, Math.min(85, lat + gaussian() * sigma));
+  return [lon + gaussian() * sigma / Math.max(0.2, Math.cos(newLat * Math.PI / 180)), newLat];
+}
+function samplePoint(g) {
+  if (!g.feature) return jitter(g.center, g.sigma);
+  for (let i = 0; i < 12; i++) {
+    const p = jitter(g.center, g.sigma);
+    if (d3.geoContains(g.feature, p)) return p;
+  }
+  return g.center;
+}
+function originFor(cc) {
+  let pool = pools.get(cc);
+  if (!pool) { pool = []; pools.set(cc, pool); }
+  if (pool.length < 48) {
+    const p = samplePoint(geo.get(cc));
+    pool.push(p);
+    return p;
+  }
+  return pool[(Math.random() * pool.length) | 0];
+}
+
+function countryName(cc) {
+  if (cc === "XX") return "Unknown";
+  return state.names.get(cc) || geo.get(cc)?.name || cc;
+}
+function flagOf(cc) {
+  if (!/^[A-Z]{2}$/.test(cc) || cc === "XX") return "🌐";
+  return String.fromCodePoint(...[...cc].map((ch) => 0x1f1a5 + ch.charCodeAt(0)));
+}
+
+// ---------- aggregation ----------
+function aggregate() {
+  const ticks = state.ticks;
+  if (!ticks.length) return null;
+  const lastT = ticks[ticks.length - 1].t;
+  const byCountry = new Map();
+  const latency = new Array(LATENCY_BOUNDS_MS.length + 1).fill(0);
+  const rates = zeroPerService();
+  const otherHosts = new Map();
+  let n60 = 0, s4 = 0, s5 = 0;
+  for (let i = ticks.length - 1; i >= 0 && ticks[i].t > lastT - WINDOW_S; i--) {
+    const tick = ticks[i];
+    const recent = tick.t > lastT - 10;
+    for (const b of tick.buckets) {
+      if (recent) rates[b.svc] += b.n;
+      if (!svcOk(b.svc)) continue;
+      let c = byCountry.get(b.cc);
+      if (!c) { c = { cc: b.cc, n: 0, recent: 0, s4: 0, s5: 0, ...zeroPerService() }; byCountry.set(b.cc, c); }
+      c.n += b.n; c[b.svc] += b.n;
+      if (recent) c.recent += b.n;
+      if (b.s === 4) { c.s4 += b.n; s4 += b.n; }
+      if (b.s === 5) { c.s5 += b.n; s5 += b.n; }
+      n60 += b.n;
+    }
+    for (const [svc, counts] of Object.entries(tick.lat || {})) {
+      if (svcOk(svc)) counts.forEach((count, k) => { latency[k] += count; });
+    }
+    for (const [host, n] of Object.entries(tick.other_hosts || {})) otherHosts.set(host, (otherHosts.get(host) || 0) + n);
+  }
+  const seconds = Math.min(WINDOW_S, lastT - ticks[0].t + 1);
+  const seconds10 = Math.min(10, lastT - ticks[0].t + 1);
+  for (const svc of SERVICES) rates[svc] /= seconds10;
+  return {
+    lastT, byCountry, n60, s4, s5, seconds, rates,
+    p50: percentile(latency, 0.5), p95: percentile(latency, 0.95),
+    rps: d3.sum(selectedServices(), (svc) => rates[svc]),
+    otherHosts: [...otherHosts].sort((a, b) => b[1] - a[1]).slice(0, 8),
+  };
+}
+
+const LATENCY_BOUNDS_MS = [10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000];
+function percentile(counts, q) {
+  const total = d3.sum(counts);
+  if (!total) return null;
+  const target = q * total;
+  let below = 0;
+  for (let k = 0; k < counts.length; k++) {
+    if (below + counts[k] >= target) {
+      if (k === LATENCY_BOUNDS_MS.length) return Infinity;
+      const lower = k === 0 ? 1 : LATENCY_BOUNDS_MS[k - 1];
+      const upper = LATENCY_BOUNDS_MS[k];
+      const fraction = counts[k] ? (target - below) / counts[k] : 0;
+      return Math.exp(Math.log(lower) + fraction * (Math.log(upper) - Math.log(lower)));
+    }
+    below += counts[k];
+  }
+  return Infinity;
+}
+function fmtMs(v) {
+  if (v === null) return "–";
+  if (v === Infinity) return "> 10 s";
+  return v >= 1000 ? `${(v / 1000).toFixed(1)} s` : `${Math.round(v)} ms`;
+}
+
+let fillGroups = [];
+function recolorCountries() {
+  const colorOf = new Map();
+  const agg = state.agg;
+  if (agg) {
+    const max = d3.max([...agg.byCountry.values()].filter((c) => c.cc !== "XX"), (c) => c.n) || 1;
+    const scale = d3.scaleLog().domain([1, Math.max(2, max)]).range([0.12, 1]).clamp(true);
+    for (const c of agg.byCountry.values()) {
+      const g = geo.get(c.cc);
+      if (g?.feature && c.n > 0) colorOf.set(g.feature, landColor(Math.round(scale(c.n) * 10) / 10));
+    }
+  }
+  const groups = new Map();
+  for (const f of features) {
+    const color = colorOf.get(f) || colors.land;
+    if (!groups.has(color)) groups.set(color, []);
+    groups.get(color).push(f);
+  }
+  fillGroups = [...groups];
+}
+recolorCountries();
+
+// ---------- arcs ----------
+const arcs = [];
+const LANDING_RING_DEG = 2.75;
+const LANDING_ZONE_DEG = LANDING_RING_DEG + 1.5;
+const ARC_NOTES = {
+  in: {
+    unit: "requests",
+    all: "All fly to eu-central-1.",
+    each: "Each arc is one request, flying to eu-central-1.",
+    zone: "Requests from within ~470 km of Frankfurt pulse in place.",
+  },
+  out: {
+    unit: "responses",
+    all: "All fly from eu-central-1.",
+    each: "Each arc is one response, flying from eu-central-1 to the client.",
+    zone: "Clients within ~470 km of Frankfurt pulse in place.",
+  },
+};
+let sampledServices = [];
+function renderArcNote() {
+  const note = ARC_NOTES[state.arcs];
+  document.getElementById("sampled").textContent = sampledServices.length
+    ? `Arcs sampled: ${sampledServices.join(", ")} ${note.unit}. ${note.all} ${note.zone}`
+    : `${note.each} ${note.zone}`;
+}
+function landingPoint(origin) {
+  return d3.geoInterpolate(FRA, origin)(LANDING_RING_DEG * RAD / d3.geoDistance(FRA, origin));
+}
+const inLandingZone = (point) => d3.geoDistance(point, FRA) < LANDING_ZONE_DEG * RAD;
+const pick = (points) => points[(Math.random() * points.length) | 0];
+
+const zoneSplits = new Map();
+function zoneSplit(cc) {
+  if (!zoneSplits.has(cc)) {
+    const g = geo.get(cc);
+    let split = null;
+    if (d3.geoDistance(g.center, FRA) < (LANDING_ZONE_DEG + 4 * g.sigma) * RAD) {
+      const points = d3.range(48).map(() => samplePoint(g));
+      const near = points.filter(inLandingZone);
+      const far = points.filter((point) => !inLandingZone(point));
+      if (near.length) split = { near, far, share: near.length / points.length };
+    }
+    zoneSplits.set(cc, split);
+  }
+  return zoneSplits.get(cc);
+}
+function arcBudgets(totals) {
+  const budgets = {};
+  const smallestFirst = Object.keys(totals).sort((a, b) => totals[a] - totals[b]);
+  let remaining = ARC_BUDGET_PER_S;
+  smallestFirst.forEach((svc, i) => {
+    budgets[svc] = Math.min(totals[svc], remaining / (smallestFirst.length - i));
+    remaining -= budgets[svc];
+  });
+  return budgets;
+}
+function spawnArcs(tick) {
+  if (document.hidden || reducedMotion) return;
+  const items = [], inZoneItems = [];
+  for (const b of tick.buckets) {
+    if (!svcOk(b.svc) || !geo.has(b.cc)) continue;
+    const split = zoneSplit(b.cc);
+    const inZone = split ? Math.floor(b.n * split.share + Math.random()) : 0;
+    if (inZone) inZoneItems.push({ ...b, n: inZone });
+    if (b.n > inZone) items.push({ ...b, n: b.n - inZone });
+  }
+  const totals = {}, bucketCounts = {};
+  for (const b of items) {
+    totals[b.svc] = (totals[b.svc] || 0) + b.n;
+    bucketCounts[b.svc] = (bucketCounts[b.svc] || 0) + 1;
+  }
+  const budgets = arcBudgets(totals);
+  const now = performance.now();
+  const spawn = (b, origin) => ({
+    origin, start: now + Math.random() * 1000, dur: 900, svc: b.svc, colorKey: b.s === 5 ? "crit" : b.svc,
+  });
+  for (const b of items) {
+    const share = b.n * budgets[b.svc] / totals[b.svc];
+    const count = bucketCounts[b.svc] <= budgets[b.svc] ? Math.max(1, Math.round(share)) : Math.floor(share + Math.random());
+    const split = zoneSplit(b.cc);
+    for (let i = 0; i < count; i++) {
+      const origin = split ? pick(split.far) : originFor(b.cc);
+      const landing = landingPoint(origin);
+      const dist = d3.geoDistance(origin, landing);
+      arcs.push({
+        ...spawn(b, origin),
+        interp: d3.geoInterpolate(origin, landing),
+        outward: state.arcs === "out",
+        dur: 900 + dist * 700,
+        alt: Math.min(0.32, 0.03 + dist * 0.11),
+        fade: ARRIVAL_FADE_DEG * RAD / dist,
+      });
+    }
+  }
+  for (const b of inZoneItems) {
+    const rate = totals[b.svc] ? budgets[b.svc] / totals[b.svc] : 1;
+    const count = Math.floor(b.n * rate + Math.random());
+    for (let i = 0; i < count; i++) arcs.push(spawn(b, pick(zoneSplit(b.cc).near)));
+  }
+  if (arcs.length > MAX_LIVE_ARCS) arcs.splice(0, arcs.length - MAX_LIVE_ARCS);
+  sampledServices = SERVICES.filter((svc) => budgets[svc] < totals[svc])
+    .map((svc) => `${svc} 1 in ${fmtRate(totals[svc] / budgets[svc])}`);
+  renderArcNote();
+}
+
+// ---------- map rendering ----------
+let width = 0, height = 0, zoom = 1;
+let rotation = [-20, -28, 0];
+let projection, path;
+const RAD = Math.PI / 180;
+
+function setupProjection() {
+  if (state.proj === "globe") {
+    projection = d3.geoOrthographic().clipAngle(90).precision(0.6)
+      .translate([width / 2, height / 2])
+      .scale((Math.min(width, height) / 2) * 0.86 * zoom)
+      .rotate(rotation);
+  } else {
+    projection = d3.geoNaturalEarth1().fitExtent([[16, 40], [width - 16, height - 16]], { type: "Sphere" });
+  }
+  path = d3.geoPath(projection, ctx);
+}
+
+function resize() {
+  const rect = mapWrap.getBoundingClientRect();
+  width = Math.max(10, rect.width);
+  height = Math.max(10, rect.height);
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = Math.round(width * dpr);
+  canvas.height = Math.round(height * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  setupProjection();
+}
+new ResizeObserver(resize).observe(mapWrap);
+resize();
+
+let rotate3d = null;
+function screenPoint(lonlat, alt) {
+  if (state.proj === "globe") {
+    const [lambda, phi] = rotate3d(lonlat);
+    const r = 1 + alt;
+    const cosPhi = Math.cos(phi * RAD);
+    const x = r * cosPhi * Math.sin(lambda * RAD);
+    const y = -r * Math.sin(phi * RAD);
+    const z = r * cosPhi * Math.cos(lambda * RAD);
+    const visible = z > 0 || x * x + y * y > 1;
+    const s = projection.scale();
+    const [cx, cy] = projection.translate();
+    return [cx + s * x, cy + s * y, visible];
+  }
+  const [x, y] = projection(lonlat);
+  return [x, y - alt * height * 0.55, true];
+}
+
+const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
+const positionFromOrigin = (arc, progress) => (arc.outward ? 1 - ease(progress) : ease(progress));
+const TRAIL = 0.35;
+const SEGMENTS = 18;
+const CHUNKS = 6;
+const ARRIVAL_FADE_DEG = 3;
+const ALPHA_STEPS = 10;
+
+const RING_STEPS = 4;
+
+function drawArcs(now) {
+  const trails = new Map(), heads = new Map(), rings = new Map();
+  const halo = !colors.dark;
+  const headHalo = new Path2D();
+  const trailWidth = halo ? 1.8 : 1.3;
+  const headRadius = halo ? 2.3 : 1.7;
+  const bucket = (map, key) => {
+    let p = map.get(key);
+    if (!p) { p = new Path2D(); map.set(key, p); }
+    return p;
+  };
+  const perChunk = SEGMENTS / CHUNKS;
+  const trailLevel = (s, t, fade) => {
+    const chunk = Math.min(CHUNKS - 1, Math.floor((s - 1) / perChunk));
+    const arrival = Math.min(1, (1 - t) / fade);
+    return Math.round((0.12 + 0.8 * (chunk + 1) / CHUNKS) * arrival * ALPHA_STEPS);
+  };
+  for (let i = arcs.length - 1; i >= 0; i--) {
+    const arc = arcs[i];
+    const p = (now - arc.start) / arc.dur;
+    if (p < 0) continue;
+    const tailP = p - TRAIL;
+    if (tailP >= 1) { arcs.splice(i, 1); continue; }
+    const head = positionFromOrigin(arc, Math.min(1, p));
+    const tail = positionFromOrigin(arc, Math.max(0, tailP));
+
+    const pulse = arc.outward ? p - 1 : p;
+    if (pulse >= 0 && pulse < 0.3) {
+      const o = screenPoint(arc.origin, 0);
+      if (o[2]) {
+        const step = Math.min(RING_STEPS - 1, Math.floor((pulse / 0.3) * RING_STEPS));
+        const r = 1.5 + pulse * 22;
+        const ring = bucket(rings, `${arc.colorKey}|${step}`);
+        ring.moveTo(o[0] + r, o[1]);
+        ring.arc(o[0], o[1], r, 0, 2 * Math.PI);
+      }
+    }
+    if (!arc.interp) continue;
+
+    let prev = null, penLevel = 0, trail = null;
+    for (let s = 0; s <= SEGMENTS; s++) {
+      const t = tail + (head - tail) * (s / SEGMENTS);
+      const pt = screenPoint(arc.interp(t), arc.alt * Math.sin(Math.PI * t));
+      const level = s > 0 && prev[2] && pt[2] ? trailLevel(s, t, arc.fade) : 0;
+      if (level && level !== penLevel) {
+        trail = bucket(trails, `${arc.colorKey}|${level}`);
+        trail.moveTo(prev[0], prev[1]);
+      }
+      if (level) trail.lineTo(pt[0], pt[1]);
+      penLevel = level;
+      prev = pt;
+    }
+    if (p < 1 && head < 1 - arc.fade && prev[2]) {
+      const dot = bucket(heads, arc.colorKey);
+      dot.moveTo(prev[0] + headRadius, prev[1]);
+      dot.arc(prev[0], prev[1], headRadius, 0, 2 * Math.PI);
+      if (halo) {
+        headHalo.moveTo(prev[0] + headRadius + 0.7, prev[1]);
+        headHalo.arc(prev[0], prev[1], headRadius + 0.7, 0, 2 * Math.PI);
+      }
+    }
+  }
+
+  const trailAlpha = (key) => Number(key.split("|")[1]) / ALPHA_STEPS;
+  if (halo) {
+    ctx.strokeStyle = colors.arcHalo;
+    ctx.lineWidth = trailWidth + 1.0;
+    for (const [key, trail] of trails) {
+      ctx.globalAlpha = trailAlpha(key);
+      ctx.stroke(trail);
+    }
+  }
+  ctx.lineWidth = halo ? 1.2 : 1;
+  for (const [key, ring] of rings) {
+    const [colorKey, step] = key.split("|");
+    ctx.globalAlpha = 0.7 * (1 - (Number(step) + 0.5) / RING_STEPS);
+    ctx.strokeStyle = colors[colorKey];
+    ctx.stroke(ring);
+  }
+  for (const [key, trail] of trails) {
+    const colorKey = key.split("|")[0];
+    const dashed = colorKey === "crit";
+    ctx.globalAlpha = trailAlpha(key);
+    ctx.strokeStyle = colors[colorKey];
+    ctx.lineWidth = dashed ? trailWidth + 0.3 : trailWidth;
+    ctx.setLineDash(dashed ? [3, 3] : []);
+    ctx.stroke(trail);
+  }
+  ctx.setLineDash([]);
+  ctx.globalAlpha = 1;
+  if (halo) {
+    ctx.fillStyle = colors.arcHalo;
+    ctx.fill(headHalo);
+  }
+  for (const [colorKey, dot] of heads) {
+    ctx.fillStyle = colors[colorKey];
+    ctx.fill(dot);
+  }
+}
+
+// NOAA solar position approximation, as in d3's solar terminator example (mbostock/solar-calculator).
+function subsolarPoint(date) {
+  const centuries = (date - Date.UTC(2000, 0, 1, 12)) / 315576e7;
+  const meanLongitude = (280.46646 + centuries * (36000.76983 + centuries * 0.0003032)) * RAD;
+  const meanAnomaly = (357.52911 + centuries * (35999.05029 - centuries * 0.0001537)) * RAD;
+  const eccentricity = 0.016708634 - centuries * (0.000042037 + centuries * 0.0000001267);
+  const omega = (125.04 - 1934.136 * centuries) * RAD;
+  const meanObliquity = 23 + (26 + (21.448 - centuries * (46.815 + centuries * (0.00059 - centuries * 0.001813))) / 60) / 60;
+  const obliquity = (meanObliquity + 0.00256 * Math.cos(omega)) * RAD;
+  const equationOfCenter = (Math.sin(meanAnomaly) * (1.914602 - centuries * (0.004817 + centuries * 0.000014))
+    + Math.sin(2 * meanAnomaly) * (0.019993 - centuries * 0.000101)
+    + Math.sin(3 * meanAnomaly) * 0.000289) * RAD;
+  const apparentLongitude = meanLongitude + equationOfCenter - (0.00569 + 0.00478 * Math.sin(omega)) * RAD;
+  const declination = Math.asin(Math.sin(obliquity) * Math.sin(apparentLongitude)) / RAD;
+  const y = Math.tan(obliquity / 2) ** 2;
+  const equationOfTime = y * Math.sin(2 * meanLongitude) - 2 * eccentricity * Math.sin(meanAnomaly)
+    + 4 * eccentricity * y * Math.sin(meanAnomaly) * Math.cos(2 * meanLongitude)
+    - 0.5 * y * y * Math.sin(4 * meanLongitude) - 1.25 * eccentricity * eccentricity * Math.sin(2 * meanAnomaly);
+  const utcHours = (date % 864e5) / 36e5;
+  return [(12 - utcHours) * 15 - equationOfTime / RAD, declination];
+}
+
+const TWILIGHT_DEPTHS = d3.range(0, 18.1, 1.5);
+const nightNote = document.getElementById("night-note");
+const currentMinute = () => new Date(Math.floor(Date.now() / 6e4) * 6e4);
+let shadingTime = currentMinute();
+setInterval(() => { if (Date.now() - shadingTime >= 6e4) shadingTime = currentMinute(); }, 1000);
+let nightShade = null;
+
+function updateNightShade() {
+  const sun = subsolarPoint(shadingTime);
+  const nightCenter = [sun[0] + 180, -sun[1]];
+  nightShade = {
+    time: +shadingTime,
+    sun,
+    layers: TWILIGHT_DEPTHS.map((depth) => d3.geoCircle().center(nightCenter).radius(90 - depth)()),
+  };
+  nightNote.textContent = `Shaded: night at ${shadingTime.toISOString().slice(11, 16)} UTC`;
+}
+
+function drawNight() {
+  if (nightShade?.time !== +shadingTime) updateNightShade();
+  ctx.fillStyle = colors.night;
+  for (const layer of nightShade.layers) {
+    ctx.beginPath(); path(layer); ctx.fill();
+  }
+}
+
+const MAX_LIGHTS = 700;
+const LIGHTS_PER_DEGREE = 10;
+const LIGHT_EASE_MS = 900;
+const LIGHT_DAY_LEVEL = 0.16;
+const LIGHT_EVEN_LEVEL = 0.6;
+const TWILIGHT_START_DEG = 84;
+const TWILIGHT_END_DEG = 96;
+const lights = new Map();
+
+function nightLevel(point) {
+  if (!state.night) return LIGHT_EVEN_LEVEL;
+  const sunAngle = d3.geoDistance(point, nightShade.sun) / RAD;
+  const t = Math.max(0, Math.min(1, (sunAngle - TWILIGHT_START_DEG) / (TWILIGHT_END_DEG - TWILIGHT_START_DEG)));
+  return LIGHT_DAY_LEVEL + (1 - LIGHT_DAY_LEVEL) * t * t * (3 - 2 * t);
+}
+
+function updateLights() {
+  for (const light of lights.values()) light.target = light.targetCount = 0;
+  const agg = state.agg;
+  if (!agg) return;
+  if (nightShade?.time !== +shadingTime) updateNightShade();
+  const countries = [...agg.byCountry.values()].filter((c) => c.n > 0 && geo.has(c.cc));
+  const share = d3.scaleSqrt().domain([0, d3.max(countries, (c) => c.n) || 1]);
+  const brightness = d3.scaleSqrt().domain([0, d3.max(countries, (c) => c.recent) || 1]).range([0.4, 1]);
+  const capacity = (c) => Math.max(3, Math.min(48, geo.get(c.cc).sigma * LIGHTS_PER_DEGREE));
+  const wanted = d3.sum(countries, (c) => Math.max(1, share(c.n) * capacity(c)));
+  const fit = Math.min(1, (MAX_LIGHTS - countries.length) / wanted);
+  for (const c of countries) {
+    let light = lights.get(c.cc);
+    if (!light) {
+      light = { points: [], count: 0, targetCount: 0, level: 0, target: 0 };
+      lights.set(c.cc, light);
+    }
+    light.targetCount = Math.max(1, share(c.n) * capacity(c) * fit);
+    while (light.points.length < light.targetCount) light.points.push({ lonlat: originFor(c.cc), night: 0 });
+    for (const point of light.points) point.night = nightLevel(point.lonlat);
+    light.target = brightness(c.recent);
+  }
+}
+
+function drawLights(dt) {
+  const step = 1 - Math.exp(-dt / LIGHT_EASE_MS);
+  const size = LIGHT_RADIUS * 2;
+  ctx.globalCompositeOperation = colors.dark ? "lighter" : "source-over";
+  for (const [cc, light] of lights) {
+    light.level += (light.target - light.level) * step;
+    light.count += (light.targetCount - light.count) * step;
+    if (light.level < 0.01) {
+      if (!light.target) lights.delete(cc);
+      continue;
+    }
+    for (let i = 0; i < light.count; i++) {
+      const point = light.points[i];
+      const [x, y, visible] = screenPoint(point.lonlat, 0);
+      if (!visible) continue;
+      ctx.globalAlpha = colors.lightsAlpha * light.level * point.night * Math.min(1, light.count - i);
+      ctx.drawImage(lightSprite, x - LIGHT_RADIUS, y - LIGHT_RADIUS, size, size);
+    }
+  }
+  ctx.globalCompositeOperation = "source-over";
+  ctx.globalAlpha = 1;
+}
+
+let hoverFeature = null;
+function draw(now, dt) {
+  ctx.clearRect(0, 0, width, height);
+  if (state.proj === "globe") projection.rotate(rotation);
+  rotate3d = d3.geoRotation(projection.rotate());
+
+  ctx.globalAlpha = 1;
+  ctx.beginPath(); path({ type: "Sphere" }); ctx.fillStyle = colors.ocean; ctx.fill();
+  ctx.beginPath(); path(graticule); ctx.strokeStyle = colors.graticule; ctx.lineWidth = 0.6; ctx.stroke();
+
+  for (const [color, group] of fillGroups) {
+    ctx.beginPath();
+    for (const f of group) path(f);
+    ctx.fillStyle = color;
+    ctx.fill("evenodd");
+  }
+  ctx.beginPath(); path(borders); ctx.strokeStyle = colors.coast; ctx.lineWidth = 0.6; ctx.stroke();
+  if (state.night) drawNight();
+  if (hoverFeature) {
+    ctx.beginPath(); path(hoverFeature); ctx.strokeStyle = colors.ink; ctx.lineWidth = 1.4; ctx.stroke();
+  }
+  if (state.lights) drawLights(dt);
+
+  ctx.globalCompositeOperation = colors.dark ? "lighter" : "source-over";
+  drawArcs(now);
+  ctx.globalCompositeOperation = "source-over";
+  ctx.globalAlpha = 1;
+  drawHub();
+}
+
+function drawHub() {
+  const [x, y, visible] = screenPoint(FRA, 0);
+  if (!visible) return;
+  const [northX, northY] = screenPoint([FRA[0], FRA[1] + LANDING_RING_DEG], 0);
+  const radius = Math.hypot(northX - x, northY - y);
+  const glow = ctx.createRadialGradient(x, y, 0, x, y, radius);
+  for (const [offset, color] of hubGlowStops) glow.addColorStop(offset, color);
+  ctx.fillStyle = glow;
+  ctx.beginPath(); ctx.arc(x, y, radius, 0, 2 * Math.PI); ctx.fill();
+  ctx.fillStyle = colors.ink;
+  ctx.beginPath(); ctx.arc(x, y, 3, 0, 2 * Math.PI); ctx.fill();
+  const offset = radius * Math.SQRT1_2 + 4;
+  ctx.font = '500 11px "IBM Plex Mono", monospace';
+  ctx.strokeStyle = colors.page; ctx.lineWidth = 3; ctx.lineJoin = "round";
+  ctx.strokeText("eu-central-1", x + offset, y - offset);
+  ctx.fillText("eu-central-1", x + offset, y - offset);
+  ctx.lineJoin = "miter";
+}
+
+let dragging = false, dragStart = null, lastInteraction = 0, lastFrame = performance.now();
+function frame(now) {
+  const dt = Math.min(64, now - lastFrame);
+  lastFrame = now;
+  if (state.proj === "globe" && state.spin && !dragging && now - lastInteraction > 2500) {
+    rotation = [rotation[0] + dt * 0.004, rotation[1], rotation[2]];
+  }
+  draw(now, dt);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+canvas.addEventListener("pointerdown", (e) => {
+  if (state.proj !== "globe") return;
+  dragging = true;
+  canvas.classList.add("dragging");
+  canvas.setPointerCapture(e.pointerId);
+  dragStart = { x: e.clientX, y: e.clientY, rotation: rotation.slice() };
+  hideTip();
+});
+canvas.addEventListener("pointermove", (e) => {
+  if (dragging) {
+    const k = 75 / projection.scale();
+    rotation = [
+      dragStart.rotation[0] + (e.clientX - dragStart.x) * k,
+      Math.max(-80, Math.min(80, dragStart.rotation[1] - (e.clientY - dragStart.y) * k)),
+      0,
+    ];
+    lastInteraction = performance.now();
+    return;
+  }
+  hoverAt(e);
+});
+const endDrag = () => { dragging = false; canvas.classList.remove("dragging"); lastInteraction = performance.now(); };
+canvas.addEventListener("pointerup", endDrag);
+canvas.addEventListener("pointercancel", endDrag);
+canvas.addEventListener("pointerleave", () => { hoverFeature = null; hideTip(); });
+canvas.addEventListener("wheel", (e) => {
+  if (state.proj !== "globe") return;
+  e.preventDefault();
+  zoom = Math.max(0.7, Math.min(5, zoom * Math.exp(-e.deltaY * 0.0015)));
+  projection.scale((Math.min(width, height) / 2) * 0.86 * zoom);
+  lastInteraction = performance.now();
+}, { passive: false });
+
+function featureAt(x, y) {
+  const lonlat = projection.invert([x, y]);
+  if (!lonlat || Number.isNaN(lonlat[0])) return null;
+  if (state.proj === "globe") {
+    const r = projection.rotate();
+    if (d3.geoDistance(lonlat, [-r[0], -r[1]]) > Math.PI / 2) return null;
+  }
+  return features.find((f) => d3.geoContains(f, lonlat)) || null;
+}
+
+const fmtRate = (v) => (v >= 10 ? v.toFixed(0) : v >= 1 ? v.toFixed(1) : v.toFixed(2));
+const fmtInt = d3.format(",");
+
+function hoverAt(e) {
+  const rect = canvas.getBoundingClientRect();
+  const x = e.clientX - rect.left, y = e.clientY - rect.top;
+  hoverFeature = featureAt(x, y);
+  if (!hoverFeature) { hideTip(); return; }
+  const cc = codeByFeature.get(hoverFeature);
+  const name = cc ? countryName(cc) : hoverFeature.properties.name;
+  const c = cc && state.agg?.byCountry.get(cc);
+  let html = `<b>${flagOf(cc || "")} ${name}</b>`;
+  if (c && c.n) {
+    const secs = state.agg.seconds;
+    html += `<div class="row"><span>req/s · 60 s</span><span>${fmtRate(c.n / secs)}</span></div>`;
+    for (const svc of selectedServices()) {
+      html += `<div class="row"><span>${serviceDot(svc)}${svc}</span><span>${fmtInt(c[svc])}</span></div>`;
+    }
+    html += `<div class="row"><span>4xx · 5xx</span><span>${fmtInt(c.s4)} · ${fmtInt(c.s5)}</span></div>`;
+  } else {
+    html += `<div class="row"><span>No requests in the last 60 s</span><span></span></div>`;
+  }
+  mapTip.innerHTML = html;
+  mapTip.hidden = false;
+  const tipRect = mapTip.getBoundingClientRect();
+  const left = Math.min(x + 14, width - tipRect.width - 8);
+  const top = y + 14 + tipRect.height > height ? y - tipRect.height - 10 : y + 14;
+  mapTip.style.left = `${Math.max(8, left)}px`;
+  mapTip.style.top = `${Math.max(8, top)}px`;
+}
+function hideTip() { mapTip.hidden = true; }
+
+// ---------- chart ----------
+const chartEl = document.getElementById("chart");
+const chartTip = document.createElement("div");
+chartTip.className = "tip";
+chartTip.hidden = true;
+chartEl.appendChild(chartTip);
+const svg = d3.select(chartEl).append("svg");
+const gGrid = svg.append("g");
+const gX = svg.append("g");
+const gLines = svg.append("g");
+const gLabels = svg.append("g");
+const crossLine = svg.append("line").attr("class", "cross").style("display", "none");
+const crossDots = svg.append("g");
+const overlay = svg.append("rect").attr("fill", "transparent");
+const margin = { top: 8, right: 72, bottom: 20, left: 30 };
+const CHART_H = 160;
+const LOG_SCALE_SPREAD = 5;
+const fmtTick = d3.format("~s");
+let chartSeries = [], chartX, chartY, hoverIndex = null;
+
+function seriesData() {
+  const ticks = state.ticks.slice(-CHART_S);
+  return ticks.map((tick) => {
+    const row = { t: tick.t, ...zeroPerService() };
+    for (const b of tick.buckets) row[b.svc] += b.n;
+    return row;
+  });
+}
+
+function renderChart() {
+  const w = chartEl.clientWidth || 360;
+  const data = seriesData();
+  svg.attr("width", w).attr("height", CHART_H);
+  if (!data.length) return;
+  const lastT = data[data.length - 1].t;
+  const services = selectedServices();
+  chartX = d3.scaleLinear().domain([lastT - CHART_S + 1, lastT]).range([margin.left, w - margin.right]);
+  const maxY = d3.max(data, (d) => d3.max(services, (svc) => d[svc])) || 1;
+  const means = services.map((svc) => d3.mean(data, (d) => d[svc]));
+  const logScale = d3.max(means) > LOG_SCALE_SPREAD * Math.max(1, d3.min(means));
+  const yRange = [CHART_H - margin.bottom, margin.top];
+  chartY = logScale
+    ? d3.scaleSymlog().constant(10).domain([0, maxY * 1.1]).range(yRange)
+    : d3.scaleLinear().domain([0, maxY * 1.1]).nice(4).range(yRange);
+  const yTicks = logScale ? [0, 10, 100, 1000, 10000, 100000].filter((v) => v <= maxY) : chartY.ticks(4);
+  document.getElementById("chart-scale").textContent = logScale ? " · log" : "";
+
+  gGrid.selectAll("*").remove();
+  for (const v of yTicks) {
+    gGrid.append("line").attr("class", v === 0 ? "baseline" : "gridline")
+      .attr("x1", margin.left).attr("x2", w - margin.right).attr("y1", chartY(v)).attr("y2", chartY(v));
+    gGrid.append("text").attr("class", "tick").attr("x", margin.left - 6).attr("y", chartY(v) + 4)
+      .attr("text-anchor", "end").text(fmtTick(v));
+  }
+  gX.selectAll("*").remove();
+  for (let m = 0; m <= 4; m++) {
+    const t = lastT - m * 60;
+    gX.append("text").attr("class", "tick").attr("x", chartX(t)).attr("y", CHART_H - 4)
+      .attr("text-anchor", m === 0 ? "end" : "middle").text(m === 0 ? "now" : `−${m}m`);
+  }
+
+  chartSeries = services;
+  const line = (svc) => d3.line().x((d) => chartX(d.t)).y((d) => chartY(d[svc])).curve(d3.curveMonotoneX)(data);
+  gLines.selectAll("path").data(services, (svc) => svc).join("path")
+    .attr("class", "line").attr("stroke", (svc) => `var(--${svc})`).attr("d", line);
+
+  const last = data[data.length - 1];
+  const labels = services.map((svc) => ({ svc, y: chartY(last[svc]), text: `${svc} ${fmtRate(last[svc])}` }))
+    .sort((a, b) => a.y - b.y);
+  const labelGap = 13, lowest = CHART_H - margin.bottom;
+  for (let i = 1; i < labels.length; i++) labels[i].y = Math.max(labels[i].y, labels[i - 1].y + labelGap);
+  for (let i = labels.length - 1; i >= 0; i--) {
+    labels[i].y = Math.min(labels[i].y, lowest - (labels.length - 1 - i) * labelGap);
+  }
+  gLabels.selectAll("text").data(labels, (d) => d.svc).join("text")
+    .attr("class", "endlabel").attr("x", w - margin.right + 6).attr("y", (d) => d.y + 4).text((d) => d.text);
+
+  overlay.attr("x", margin.left).attr("y", margin.top)
+    .attr("width", Math.max(0, w - margin.left - margin.right)).attr("height", CHART_H - margin.top - margin.bottom);
+  if (hoverIndex !== null) showCross(hoverIndex);
+}
+
+function showCross(t) {
+  const data = seriesData();
+  const d = data.find((row) => row.t === t) || data[data.length - 1];
+  if (!d) return;
+  const x = chartX(d.t);
+  crossLine.style("display", null).attr("x1", x).attr("x2", x).attr("y1", margin.top).attr("y2", CHART_H - margin.bottom);
+  crossDots.selectAll("circle").data(chartSeries, (svc) => svc).join("circle")
+    .attr("r", 4).attr("cx", x).attr("cy", (svc) => chartY(d[svc]))
+    .attr("fill", (svc) => `var(--${svc})`).attr("stroke", "var(--page)").attr("stroke-width", 2);
+  const time = new Date(d.t * 1000).toLocaleTimeString([], { hour12: false });
+  chartTip.innerHTML = `<b class="num">${time}</b>` + chartSeries
+    .map((svc) => `<div class="row"><span>${serviceDot(svc)}${svc}</span><span>${d[svc]}/s</span></div>`).join("");
+  chartTip.hidden = false;
+  const tipW = chartTip.offsetWidth;
+  chartTip.style.left = `${x + 12 + tipW > chartEl.clientWidth ? x - tipW - 12 : x + 12}px`;
+  chartTip.style.top = `${margin.top}px`;
+}
+overlay.on("pointermove", (e) => {
+  if (!chartX) return;
+  const [mx] = d3.pointer(e);
+  hoverIndex = Math.round(chartX.invert(mx));
+  showCross(hoverIndex);
+});
+overlay.on("pointerleave", () => {
+  hoverIndex = null;
+  crossLine.style("display", "none");
+  crossDots.selectAll("*").remove();
+  chartTip.hidden = true;
+});
+new ResizeObserver(() => renderChart()).observe(chartEl);
+
+// ---------- panel ----------
+const TV_TOP_COUNTRIES = 8;
+const TV_OTHER_HOSTS = 5;
+const TV_PANEL_ZOOM = [0.7, 1.8];
+const panel = document.querySelector("aside.panel");
+function fitTvPanel() {
+  panel.style.zoom = "";
+  if (!state.tv) return;
+  panel.style.alignSelf = "start";
+  const fit = panel.parentElement.clientHeight / panel.offsetHeight;
+  panel.style.alignSelf = "";
+  panel.style.zoom = Math.max(TV_PANEL_ZOOM[0], Math.min(TV_PANEL_ZOOM[1], fit));
+}
+addEventListener("resize", fitTvPanel);
+function renderPanel() {
+  const agg = state.agg;
+  if (!agg) return;
+  document.getElementById("k-rps").textContent = fmtRate(agg.rps);
+  const services = selectedServices();
+  for (const chip of chips) chip.querySelector(".rate").textContent = fmtRate(agg.rates[chip.dataset.svc]);
+  renderOtherHosts(agg);
+  const rpsSub = document.getElementById("k-rps-sub");
+  rpsSub.innerHTML = services
+    .map((svc) => `${serviceDot(svc)}${services.length > 2 ? "" : svc + " "}${fmtRate(agg.rates[svc])}`).join("&ensp;");
+  rpsSub.title = services.map((svc) => `${svc} ${fmtRate(agg.rates[svc])}`).join(" · ");
+  const known = [...agg.byCountry.values()].filter((c) => c.cc !== "XX" && c.n > 0);
+  document.getElementById("k-cc").textContent = known.length;
+  const unMembers = known.filter((c) => geo.get(c.cc)?.unMember).length;
+  const counted = (n, one, many) => `${fmtInt(n)} ${n === 1 ? one : many}`;
+  document.getElementById("k-cc-sub").textContent =
+    `${counted(unMembers, "country", "countries")}\u2009·\u2009${counted(known.length - unMembers, "territory", "territories")}`;
+  const unknown = agg.byCountry.get("XX")?.n || 0;
+  document.getElementById("k-cc-tile").title = unknown
+    ? `${counted(unknown, "request", "requests")} in the last 60 s came from IPs with no country`
+    : "";
+  const pct = (v) => (agg.n60 ? `${(100 * v / agg.n60).toFixed(v / agg.n60 < 0.01 ? 2 : 1)}%` : "–");
+  document.getElementById("k-5xx").textContent = pct(agg.s5);
+  document.getElementById("k-4xx").textContent = `4xx ${pct(agg.s4)}`;
+  document.getElementById("k-ms").textContent = fmtMs(agg.p50);
+  document.getElementById("k-req60").textContent = `p95 ${fmtMs(agg.p95)}`;
+
+  const rows = [...agg.byCountry.values()].sort((a, b) => b.n - a.n).slice(0, state.tv ? TV_TOP_COUNTRIES : 12);
+  const max = rows[0]?.n || 1;
+  const body = document.getElementById("top");
+  if (!rows.length) { body.innerHTML = `<tr><td colspan="4" class="empty">Waiting for traffic…</td></tr>`; return; }
+  body.innerHTML = rows.map((c) => {
+    const present = services.filter((svc) => c[svc]);
+    return `<tr>
+      <td title="${countryName(c.cc)}">${flagOf(c.cc)} ${countryName(c.cc)}</td>
+      <td class="r num">${fmtRate(c.n / agg.seconds)}</td>
+      <td><div class="split" title="${services.map((svc) => `${svc} ${fmtInt(c[svc])}`).join(" · ")} requests">
+        ${present.map((svc) => `<span style="width:${(100 * c[svc]) / max}%;background:var(--${svc})"></span>`).join("")}
+      </div></td>
+      <td class="r num ${c.s5 ? "crit-n" : ""}">${c.s5 ? fmtInt(c.s5) : "·"}</td>
+    </tr>`;
+  }).join("");
+}
+
+function renderOtherHosts(agg) {
+  const section = document.getElementById("other-hosts-section");
+  section.hidden = !svcOk("other");
+  if (section.hidden) return;
+  const body = document.getElementById("other-hosts");
+  if (!agg.otherHosts.length) {
+    body.innerHTML = `<tr><td colspan="3" class="empty">No requests to other hosts in the last 60 s</td></tr>`;
+    return;
+  }
+  const max = agg.otherHosts[0][1];
+  const hosts = state.tv ? agg.otherHosts.slice(0, TV_OTHER_HOSTS) : agg.otherHosts;
+  body.replaceChildren(...hosts.map(([host, n]) => {
+    const row = document.createElement("tr");
+    const name = row.insertCell();
+    name.textContent = host;
+    name.title = host;
+    const rate = row.insertCell();
+    rate.className = "r num";
+    rate.textContent = fmtRate(n / agg.seconds);
+    const bar = row.insertCell().appendChild(document.createElement("div"));
+    bar.className = "split";
+    const fill = bar.appendChild(document.createElement("span"));
+    fill.style.width = `${(100 * n) / max}%`;
+    fill.style.background = "var(--other)";
+    return row;
+  }));
+}
+
+function refresh() {
+  state.agg = aggregate();
+  updateLights();
+  recolorCountries();
+  renderPanel();
+  fitTvPanel();
+  renderChart();
+}
+
+// ---------- controls ----------
+function writeHash() {
+  const parts = [`svc=${selectedServices().join(",")}`];
+  if (state.tv) parts.push("tv");
+  if (state.demoFlag) parts.push("demo");
+  if (state.theme !== "auto") parts.push(`theme=${state.theme}`);
+  if (state.proj !== "globe") parts.push(`view=${state.proj}`);
+  for (const key of SWITCHES) if (!state[key]) parts.push(`${key}=off`);
+  if (state.arcs !== "in") parts.push(`arcs=${state.arcs}`);
+  history.replaceState(null, "", `#${parts.join("&")}`);
+}
+function setServices(services) {
+  state.services = new Set(services);
+  try { localStorage.setItem("services", selectedServices().join(",")); } catch {}
+  writeHash();
+  showSelection();
+  for (let i = arcs.length - 1; i >= 0; i--) if (!svcOk(arcs[i].svc)) arcs.splice(i, 1);
+  refresh();
+}
+for (const chip of chips) {
+  chip.addEventListener("click", () => {
+    const next = SERVICES.filter((svc) => svcOk(svc) !== (svc === chip.dataset.svc));
+    if (next.length) setServices(next);
+  });
+}
+addEventListener("hashchange", () => {
+  if (demoInHash() !== state.demoFlag) {
+    location.reload();
+    return;
+  }
+  const fromHash = servicesInHash();
+  const tv = tvInHash();
+  const theme = hashChoice("theme");
+  const view = hashChoice("view");
+  const arcDirection = hashChoice("arcs");
+  if (theme && theme !== state.theme) setTheme(theme);
+  if (view && view !== state.proj) setView(view);
+  if (arcDirection && arcDirection !== state.arcs) setArcDirection(arcDirection);
+  for (const key of SWITCHES) {
+    const choice = hashChoice(key);
+    if (choice) setSwitch(key, choice === "on");
+  }
+  if (tv !== state.tv) setTv(tv);
+  if (fromHash.length) setServices(fromHash);
+});
+
+const TV_IDLE_MS = 3000;
+const tvBtn = document.getElementById("tv");
+let tvIdleTimer = 0;
+function wakeTvControls() {
+  document.body.classList.remove("tv-idle");
+  clearTimeout(tvIdleTimer);
+  tvIdleTimer = setTimeout(() => document.body.classList.add("tv-idle"), TV_IDLE_MS);
+}
+function showTv() {
+  document.body.classList.toggle("tv", state.tv);
+  tvBtn.setAttribute("aria-pressed", String(state.tv));
+  clearTimeout(tvIdleTimer);
+  document.body.classList.remove("tv-idle");
+  if (state.tv) wakeTvControls();
+  renderPanel();
+  fitTvPanel();
+  renderChart();
+  resize();
+}
+function setTv(on) {
+  state.tv = on;
+  writeHash();
+  showTv();
+}
+function exitTv() {
+  setTv(false);
+  if (document.fullscreenElement) document.exitFullscreen();
+}
+showTv();
+tvBtn.addEventListener("click", () => {
+  setTv(true);
+  // Rejects without a user gesture or when the browser forbids fullscreen; the TV layout stays either way.
+  document.documentElement.requestFullscreen?.().catch(() => {});
+});
+document.getElementById("tv-exit").addEventListener("click", exitTv);
+document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && state.tv) setTv(false); });
+addEventListener("keydown", (e) => { if (e.key === "Escape" && state.tv) exitTv(); });
+addEventListener("pointermove", () => { if (state.tv) wakeTvControls(); });
+function setView(proj) {
+  state.proj = proj;
+  document.querySelectorAll("[data-proj]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.proj === proj)));
+  document.getElementById("spin").disabled = proj !== "globe";
+  canvas.style.cursor = proj === "globe" ? "" : "default";
+  setupProjection();
+}
+setView(state.proj);
+for (const btn of document.querySelectorAll("[data-proj]")) {
+  btn.addEventListener("click", () => {
+    setView(btn.dataset.proj);
+    writeHash();
+  });
+}
+const themeButtons = document.querySelectorAll("[data-theme-choice]");
+function showThemeChoice() {
+  themeButtons.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.themeChoice === state.theme)));
+}
+function setTheme(choice) {
+  state.theme = choice;
+  if (choice === "auto") delete document.documentElement.dataset.theme;
+  else document.documentElement.dataset.theme = choice;
+  showThemeChoice();
+  readColors();
+  recolorCountries();
+}
+showThemeChoice();
+for (const btn of themeButtons) {
+  btn.addEventListener("click", () => {
+    setTheme(btn.dataset.themeChoice);
+    try { localStorage.setItem("theme", state.theme); } catch {}
+    writeHash();
+  });
+}
+function setSwitch(key, on) {
+  state[key] = on;
+  document.getElementById(key).setAttribute("aria-pressed", String(on));
+  const note = document.getElementById(`${key}-note`);
+  if (note) note.hidden = !on;
+  updateLights();
+}
+for (const key of SWITCHES) {
+  setSwitch(key, state[key]);
+  document.getElementById(key).addEventListener("click", () => {
+    setSwitch(key, !state[key]);
+    if (SAVED_SWITCHES.includes(key)) {
+      try { localStorage.setItem(key, state[key] ? "on" : "off"); } catch {}
+    }
+    writeHash();
+  });
+}
+const arcsButton = document.getElementById("arcs");
+function setArcDirection(direction) {
+  state.arcs = direction;
+  arcsButton.setAttribute("aria-pressed", String(direction === "out"));
+  arcs.length = 0;
+  renderArcNote();
+}
+setArcDirection(state.arcs);
+arcsButton.addEventListener("click", () => {
+  setArcDirection(state.arcs === "out" ? "in" : "out");
+  try { localStorage.setItem("arcs", state.arcs); } catch {}
+  writeHash();
+});
+
+// ---------- stream ----------
+const flagEls = [document.getElementById("flag"), document.getElementById("tv-flag")];
+function setFlag(text, cls) {
+  for (const el of flagEls) { el.textContent = text; el.className = `flag ${cls}`; }
+}
+
+function ingest(tick) {
+  for (const [cc, name] of Object.entries(tick.names || {})) state.names.set(cc, name);
+  state.pods = tick.pods ?? state.pods;
+  state.podsTotal = tick.pods_total ?? state.podsTotal;
+  state.viewers = tick.viewers ?? state.viewers;
+  const last = state.ticks[state.ticks.length - 1];
+  if (last && tick.t <= last.t) return false;
+  state.ticks.push(tick);
+  if (state.ticks.length > MAX_TICKS) state.ticks.splice(0, state.ticks.length - MAX_TICKS);
+  return true;
+}
+
+const RECONNECT_MS = 3000;
+let source = null;
+let reconnectTimer = 0;
+let healthFailed = false;
+
+function noServer() {
+  if (!state.connected) startDemo();
+}
+
+function checkHealth() {
+  healthFailed = false;
+  fetch("/healthz").then((response) => {
+    if (response.status === 404) noServer();
+    else if (response.ok) response.json().then(showHealth, noServer);
+    else healthFailed = true;
+  }, () => { healthFailed = true; });
+}
+
+function showHealth(health) {
+  const geo = health?.geo;
+  if (typeof geo?.type !== "string") {
+    noServer();
+    return;
+  }
+  const el = document.getElementById("geo-source");
+  if (geo.type.startsWith("DBIP")) {
+    el.innerHTML = `<a href="https://db-ip.com">IP Geolocation by DB-IP</a> (${geo.built}).`;
+  } else if (geo.type === "demo") {
+    el.textContent = "Demo data.";
+  } else {
+    el.textContent = `Country from MaxMind ${geo.type} (${geo.built}).`;
+  }
+}
+
+function openStream() {
+  source = new EventSource("/events");
+  source.addEventListener("history", (e) => {
+    state.ticks = [];
+    for (const tick of JSON.parse(e.data)) ingest(tick);
+    state.connected = true;
+    if (healthFailed) checkHealth();
+    refresh();
+  });
+  source.addEventListener("tick", (e) => {
+    const tick = JSON.parse(e.data);
+    if (!ingest(tick)) return;
+    state.lastTickAt = Date.now();
+    state.connected = true;
+    spawnArcs(tick);
+    refresh();
+  });
+  source.onerror = (e) => {
+    state.connected = false;
+    setFlag("Reconnecting", "warn");
+    if (e.target.readyState === EventSource.CLOSED) reconnectTimer = setTimeout(openStream, RECONNECT_MS);
+  };
+}
+
+function connect() {
+  checkHealth();
+  openStream();
+}
+
+setInterval(() => {
+  if (!state.connected) return;
+  const age = Date.now() - state.lastTickAt;
+  if (!state.lastTickAt || age > 5000) setFlag("Stalled", "warn");
+  else if (state.pods === 0) setFlag("No pods", "bad");
+  else setFlag("Live", "ok");
+  renderPodInfo();
+}, 1000);
+
+function renderPodInfo() {
+  const { pods, podsTotal, viewers } = state;
+  const short = podsTotal !== undefined && pods < podsTotal;
+  const watching = viewers === undefined ? "" : ` · ${viewers} watching`;
+  for (const podinfo of [document.getElementById("podinfo"), document.getElementById("tv-podinfo")]) {
+    podinfo.textContent = (podsTotal === undefined ? `· ${pods} gateway pods` : `· ${pods}/${podsTotal} gateway pods`) + watching;
+    podinfo.classList.toggle("short", short);
+  }
+  document.getElementById("status").title = [
+    "Live: a traffic summary arrives every second. Stalled: none for 5 s. Reconnecting: the stream dropped.",
+    `${pods}${podsTotal === undefined ? "" : "/" + podsTotal} gateway pods: access logs are read from ` +
+      `${pods} of ${podsTotal ?? pods} envoy-proxy-external and envoy-proxy-ota pods, which carry all traffic shown here.`,
+    short ? "Some pods aren't being read yet, so the map undercounts." : "",
+    viewers === undefined ? "" : `${viewers} watching: browsers connected to this page right now, including yours.`,
+  ].filter(Boolean).join("\n");
+}
+
+// ---------- demo ----------
+const DEMO_PODS = 6;
+const DEMO_NIGHT_FACTOR = 0.45;
+const DEMO_NOON_FACTOR = 1.25;
+const DEMO_LATENCY_MS = [
+  ...LATENCY_BOUNDS_MS.map((upper, k) => Math.round((upper + (LATENCY_BOUNDS_MS[k - 1] ?? 0)) / 2)),
+  15000,
+];
+const cumulative = (weights) => {
+  let sum = 0;
+  return weights.map((weight) => (sum += weight));
+};
+function pickIndex(cumulativeWeights) {
+  const last = cumulativeWeights.length - 1;
+  const r = Math.random() * cumulativeWeights[last];
+  let i = 0;
+  while (i < last && cumulativeWeights[i] <= r) i++;
+  return i;
+}
+
+function daytimeFactor(cc, sun) {
+  const center = geo.get(cc)?.center;
+  if (!center) return 1;
+  const sunHeight = (1 + Math.cos(d3.geoDistance(center, sun))) / 2;
+  return DEMO_NIGHT_FACTOR + (DEMO_NOON_FACTOR - DEMO_NIGHT_FACTOR) * sunHeight;
+}
+
+function demoGenerator(profile) {
+  const services = SERVICES.map((svc) => ({
+    svc,
+    rate: profile.rates[svc],
+    countries: Object.entries(profile.countries[svc]),
+    statusClasses: Object.keys(profile.statuses[svc]).map(Number),
+    statusWeights: cumulative(Object.values(profile.statuses[svc])),
+    latencyWeights: cumulative(profile.latency[svc]),
+  }));
+  const hosts = Object.keys(profile.other_hosts);
+  const hostWeights = cumulative(Object.values(profile.other_hosts));
+
+  return (t) => {
+    const sun = subsolarPoint(new Date(t * 1000));
+    const buckets = [], names = {}, lat = {}, otherHosts = {};
+    for (const { svc, rate, countries, statusClasses, statusWeights, latencyWeights } of services) {
+      const weights = countries.map(([cc, share]) => share * daytimeFactor(cc, sun));
+      const scale = rate / d3.sum(weights);
+      const histogram = new Array(DEMO_LATENCY_MS.length).fill(0);
+      countries.forEach(([cc], index) => {
+        const n = d3.randomPoisson(weights[index] * scale)();
+        if (!n) return;
+        const counts = new Array(statusClasses.length).fill(0);
+        const durations = new Array(statusClasses.length).fill(0);
+        for (let i = 0; i < n; i++) {
+          const status = pickIndex(statusWeights);
+          const latency = pickIndex(latencyWeights);
+          counts[status]++;
+          durations[status] += DEMO_LATENCY_MS[latency];
+          histogram[latency]++;
+        }
+        statusClasses.forEach((s, k) => {
+          if (counts[k]) buckets.push({ cc, svc, s, n: counts[k], ms: durations[k] });
+        });
+        names[cc] = countryName(cc);
+      });
+      lat[svc] = histogram;
+    }
+    const otherCount = d3.sum(buckets, (b) => (b.svc === "other" ? b.n : 0));
+    for (let i = 0; i < otherCount; i++) {
+      const host = hosts[pickIndex(hostWeights)];
+      otherHosts[host] = (otherHosts[host] || 0) + 1;
+    }
+    return { t, pods: DEMO_PODS, pods_total: DEMO_PODS, buckets, names, lat, other_hosts: otherHosts };
+  };
+}
+
+function showDemoStatus() {
+  setFlag("Demo", "");
+  for (const title of document.querySelectorAll("header.top h1, .tv-title h2")) {
+    title.textContent = "Lokalise traffic, demo";
+  }
+  for (const podinfo of [document.getElementById("podinfo"), document.getElementById("tv-podinfo")]) {
+    podinfo.textContent = "· synthetic data";
+  }
+  document.getElementById("status").title =
+    "Demo: synthetic traffic generated in this browser, shaped like real traffic. No server is connected.";
+  document.getElementById("geo-source").textContent = "Demo: synthetic data, shaped like real traffic.";
+}
+
+function startDemo() {
+  if (state.demo) return;
+  state.demo = true;
+  source?.close();
+  clearTimeout(reconnectTimer);
+  showDemoStatus();
+  const demoTick = demoGenerator(JSON.parse(document.getElementById("demo-profile").textContent));
+  const advance = (animate) => {
+    const now = Math.floor(Date.now() / 1000);
+    const last = state.ticks[state.ticks.length - 1];
+    let tick = null;
+    for (let t = Math.max(last ? last.t + 1 : 0, now - MAX_TICKS + 1); t <= now; t++) {
+      tick = demoTick(t);
+      ingest(tick);
+    }
+    if (!tick) return;
+    if (animate) spawnArcs(tick);
+    refresh();
+  };
+  advance(false);
+  setInterval(() => advance(true), 1000);
+}
+
+const servedOverHttp = location.protocol === "http:" || location.protocol === "https:";
+if (state.demoFlag || !servedOverHttp) startDemo();
+else connect();
+</script>
+</body>
+</html>
