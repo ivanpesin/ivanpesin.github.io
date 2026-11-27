@@ -44,9 +44,10 @@
   --arc-halo: rgba(255, 255, 255, 0.7);
   --hub-glow: rgba(11, 11, 11, 0.16);
   --night: rgba(30, 42, 74, 0.025);
-  --lights: #d99a00;
-  --lights-core: #fff8d6;
+  --lights: #fffaf0;
+  --lights-core: #ffffff;
   --lights-alpha: 1;
+  --lights-day: 0.7;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
@@ -78,6 +79,7 @@
     --lights: #ffc970;
     --lights-core: #fff6e0;
     --lights-alpha: 0.6;
+    --lights-day: 0.45;
   }
 }
 :root[data-theme="dark"] {
@@ -109,6 +111,7 @@
   --lights: #ffc970;
   --lights-core: #fff6e0;
   --lights-alpha: 0.6;
+  --lights-day: 0.45;
 }
 
 * { box-sizing: border-box; }
@@ -521,7 +524,7 @@ function readColors() {
     graticule: get("--graticule"), ink: get("--ink"), muted: get("--muted"),
     api: get("--api"), app: get("--app"), ota: get("--ota"), other: get("--other"),
     crit: get("--crit"), arcHalo: get("--arc-halo"), night: get("--night"), page: get("--page"),
-    dark: style.colorScheme === "dark", lightsAlpha: +get("--lights-alpha"),
+    dark: style.colorScheme === "dark", lightsAlpha: +get("--lights-alpha"), lightsDay: +get("--lights-day"),
   };
   landColor = d3.interpolateLab(get("--land-low"), colors.landHot);
   lightSprite = renderLightSprite(get("--lights-core"), get("--lights"));
@@ -911,11 +914,18 @@ function drawArcs(now) {
       ctx.stroke(trail);
     }
   }
-  ctx.lineWidth = halo ? 1.2 : 1;
+  const ringWidth = halo ? 1.6 : 1;
+  const ringOpacity = halo ? 0.95 : 0.7;
   for (const [key, ring] of rings) {
     const [colorKey, step] = key.split("|");
-    ctx.globalAlpha = 0.7 * (1 - (Number(step) + 0.5) / RING_STEPS);
+    ctx.globalAlpha = ringOpacity * (1 - (Number(step) + 0.5) / RING_STEPS);
+    if (halo) {
+      ctx.strokeStyle = colors.arcHalo;
+      ctx.lineWidth = ringWidth + 1.0;
+      ctx.stroke(ring);
+    }
     ctx.strokeStyle = colors[colorKey];
+    ctx.lineWidth = ringWidth;
     ctx.stroke(ring);
   }
   for (const [key, trail] of trails) {
@@ -990,7 +1000,6 @@ function drawNight() {
 const MAX_LIGHTS = 700;
 const LIGHTS_PER_DEGREE = 10;
 const LIGHT_EASE_MS = 900;
-const LIGHT_DAY_LEVEL = 0.16;
 const LIGHT_EVEN_LEVEL = 0.6;
 const TWILIGHT_START_DEG = 84;
 const TWILIGHT_END_DEG = 96;
@@ -1000,7 +1009,7 @@ function nightLevel(point) {
   if (!state.night) return LIGHT_EVEN_LEVEL;
   const sunAngle = d3.geoDistance(point, nightShade.sun) / RAD;
   const t = Math.max(0, Math.min(1, (sunAngle - TWILIGHT_START_DEG) / (TWILIGHT_END_DEG - TWILIGHT_START_DEG)));
-  return LIGHT_DAY_LEVEL + (1 - LIGHT_DAY_LEVEL) * t * t * (3 - 2 * t);
+  return colors.lightsDay + (1 - colors.lightsDay) * t * t * (3 - 2 * t);
 }
 
 function updateLights() {
