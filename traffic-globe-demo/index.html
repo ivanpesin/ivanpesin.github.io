@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>Lokalise Traffic Globe</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 160'%3E%3Crect width='160' height='160' rx='43.6' fill='%23FCB9B0'/%3E%3Cpath fill='%23131E29' d='M126.4 96.5786H110.043H99.1904H96.4992L80.1597 112.918L63.8027 96.5786H61.1289H50.2592H33.9197V112.918H57.0397L68.5909 124.487L80.1597 136.038L91.7109 124.487L103.28 112.918H126.4V96.5786ZM126.4 63.8823H33.9197V80.2219H126.4V63.8823ZM126.4 31.1855H33.9197V47.5251H126.4V31.1855Z'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
@@ -141,6 +142,17 @@ header.top {
   color: var(--muted);
 }
 h1 { margin: 2px 0 0; font-size: 20px; font-weight: 600; }
+header.top h1::before, .tv-title h2::before {
+  content: "";
+  display: inline-block;
+  width: 0.7em;
+  height: 0.8em;
+  margin-right: 0.35em;
+  vertical-align: -0.05em;
+  background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 13.12 15'%3E%3Cpath d='M13.1173 9.40283H10.7984H9.25803H8.87755L6.55866 11.7214L4.23977 9.40283H3.85929H2.31889H0V11.7214H3.27917L4.91892 13.3611L6.55866 15.0009L8.1984 13.3611L9.83783 11.7214H13.1173V9.40283ZM13.1173 4.76465H0V7.08353H13.1173V4.76465ZM13.1173 0.126953H0V2.44584H13.1173V0.126953Z'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 13.12 15'%3E%3Cpath d='M13.1173 9.40283H10.7984H9.25803H8.87755L6.55866 11.7214L4.23977 9.40283H3.85929H2.31889H0V11.7214H3.27917L4.91892 13.3611L6.55866 15.0009L8.1984 13.3611L9.83783 11.7214H13.1173V9.40283ZM13.1173 4.76465H0V7.08353H13.1173V4.76465ZM13.1173 0.126953H0V2.44584H13.1173V0.126953Z'/%3E%3C/svg%3E") center / contain no-repeat;
+}
 .status { display: flex; align-items: baseline; gap: 10px; }
 .flag { font: 600 11.5px/1 "IBM Plex Mono", monospace; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
 .flag.ok { color: var(--ok); }
@@ -1582,6 +1594,8 @@ function ingest(tick) {
   state.pods = tick.pods ?? state.pods;
   state.podsTotal = tick.pods_total ?? state.podsTotal;
   state.viewers = tick.viewers ?? state.viewers;
+  state.people = tick.people ?? state.people;
+  state.people24h = tick.people_24h ?? state.people24h;
   const last = state.ticks[state.ticks.length - 1];
   if (last && tick.t <= last.t) return false;
   state.ticks.push(tick);
@@ -1662,9 +1676,9 @@ setInterval(() => {
 }, 1000);
 
 function renderPodInfo() {
-  const { pods, podsTotal, viewers } = state;
+  const { pods, podsTotal, viewers, people, people24h } = state;
   const short = podsTotal !== undefined && pods < podsTotal;
-  const watching = viewers === undefined ? "" : ` · ${viewers} watching`;
+  const watching = people === undefined ? "" : ` · ${people} watching`;
   for (const podinfo of [document.getElementById("podinfo"), document.getElementById("tv-podinfo")]) {
     podinfo.textContent = (podsTotal === undefined ? `· ${pods} gateway pods` : `· ${pods}/${podsTotal} gateway pods`) + watching;
     podinfo.classList.toggle("short", short);
@@ -1674,7 +1688,8 @@ function renderPodInfo() {
     `${pods}${podsTotal === undefined ? "" : "/" + podsTotal} gateway pods: access logs are read from ` +
       `${pods} of ${podsTotal ?? pods} envoy-proxy-external and envoy-proxy-ota pods, which carry all traffic shown here.`,
     short ? "Some pods aren't being read yet, so the map undercounts." : "",
-    viewers === undefined ? "" : `${viewers} watching: browsers connected to this page right now, including yours.`,
+    people === undefined ? "" : `${people} watching: people with this page open right now, including you, ` +
+      `in ${viewers} ${viewers === 1 ? "tab" : "tabs"}. ${people24h} in the last 24 h.`,
   ].filter(Boolean).join("\n");
 }
 
