@@ -423,7 +423,6 @@ const MAX_TICKS = 600;
 const ARC_BUDGET_PER_S = 120;
 const SERVICES = ["api", "app", "ota", "other"];
 const MAX_LIVE_ARCS = 700;
-const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 const parseServices = (text) => SERVICES.filter((svc) => (text || "").split(",").includes(svc));
 const hashParams = () => new URLSearchParams(location.hash.slice(1));
@@ -463,7 +462,7 @@ const state = {
   services: new Set(loadServices()),
   theme: document.documentElement.dataset.theme || "auto",
   proj: hashChoice("view") || "globe",
-  spin: hashChoice("spin") ? hashChoice("spin") === "on" : !reducedMotion,
+  spin: hashChoice("spin") ? hashChoice("spin") === "on" : true,
   night: loadSwitch("night"),
   lights: loadSwitch("lights"),
   arcs: loadArcDirection(),
@@ -537,10 +536,30 @@ let hubGlowStops = [];
 readColors();
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { readColors(); recolorCountries(); });
 
+// Natural Earth 110m (world-atlas) draws Crimea inside Russia; it belongs to Ukraine.
+const CRIMEA_BOUNDS = [[32.2, 44.2], [36.8, 46.3]];
+function moveCrimeaToUkraine(topology) {
+  const countries = topology.objects.countries.geometries;
+  const russia = countries.find((country) => country.id === "643");
+  const ukraine = countries.find((country) => country.id === "804");
+  if (!russia || !ukraine || russia.type !== "MultiPolygon") return;
+  const [[west, south], [east, north]] = CRIMEA_BOUNDS;
+  const inCrimea = (polygon) => {
+    const [lon, lat] = d3.geoCentroid(topojson.feature(topology, { type: "Polygon", arcs: polygon }));
+    return lon > west && lon < east && lat > south && lat < north;
+  };
+  const crimea = russia.arcs.filter(inCrimea);
+  if (!crimea.length) return;
+  russia.arcs = russia.arcs.filter((polygon) => !crimea.includes(polygon));
+  ukraine.arcs = ukraine.type === "MultiPolygon" ? [...ukraine.arcs, ...crimea] : [ukraine.arcs, ...crimea];
+  ukraine.type = "MultiPolygon";
+}
+
 const [world, countryMeta] = await Promise.all([
   d3.json("https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-110m.json"),
   d3.json("https://cdn.jsdelivr.net/npm/world-countries@5.1.0/countries.json"),
 ]);
+moveCrimeaToUkraine(world);
 const features = topojson.feature(world, world.objects.countries).features;
 const borders = topojson.mesh(world, world.objects.countries, (a, b) => a !== b);
 const graticule = d3.geoGraticule10();
@@ -735,7 +754,7 @@ function arcBudgets(totals) {
   return budgets;
 }
 function spawnArcs(tick) {
-  if (document.hidden || reducedMotion) return;
+  if (document.hidden) return;
   const items = [], inZoneItems = [];
   for (const b of tick.buckets) {
     if (!svcOk(b.svc) || !geo.has(b.cc)) continue;
