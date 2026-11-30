@@ -273,43 +273,25 @@ And the mome raths outgrabe.</p></div>
     
         
         <div class="row">
-            <div class="col-md-2 col-md-offset-1"><span class="talks-year">2019</span></div>
+            <div class="col-md-2 col-md-offset-1"><span class="talks-year">2022</span></div>
             <div class="col-md-8">
-                
-                <h4>Cutting through firewall thickets with SSH</h4>
-                <p><p>An overview and a demo of advanced and less known features of <code>ssh</code> and auxiliary tools: port forwarding, connection multiplexing, tunneling, host jumping, data transfer with ssh; <code>sshuttle</code>, <code>corkscrew</code>, <code>sshpass/pdsh</code>, <code>stunnel</code>.</p></p>
-                
-                <h4>Processing text files with CLI tools</h4>
-                <p><p>Any *NIX-based system offers a rich toolset to deal with text files. Some of these tools are more than 30 years old and provide impressive functionality and speed. In the age of cloud computing craze, it is good to know that most day-to-day text handling tasks are best done locally with these commands. This talk gives an overview of tools like <code>grep/sed/awk/sort/uniq</code> and the techniques for solving common tasks such as <em>filtering, counting, finding text, unions and intersections</em>.</p></p>
-                
+                <h4>From 14 steps to one: rebuilding a release pipeline</h4>
+                <p>How a fast-growing SaaS engineering team replaced a manual, gitflow-based release process that people actively avoided with an automatic pipeline that any engineer can use. The talk walks through the choices behind it: feature branches, a three-step release, testable deployment code, mandatory tests, and one artifact promoted through every environment. It ends with what was still slow and what comes next: merge queues, trunk-based development, and pipelines for Kubernetes and a services monorepo.</p>
+                <figure>
+                    <img src="/imgs/talks/release-pipeline.svg" style="width: 520px" alt="Release pipeline: a feature branch goes through automatic build and tests and a per-PR preview environment, then merges into one versioned artifact that is deployed to staging and then automatically to production once staging succeeds"/>
+                </figure>
             </div>
-        </div>    
-        
+        </div>
         <div class="row">
-            <div class="col-md-2 col-md-offset-1"><span class="talks-year">2018</span></div>
+            <div class="col-md-2 col-md-offset-1"><span class="talks-year">2021</span></div>
             <div class="col-md-8">
-                
-                <h4>Puppet and how to misuse it</h4>
-                <p><!--December 18, 2017-->
-<p>This talk discusses the strategies for managing software updates in complex large environments using <code>puppet</code>. How to implement gradual updates? How to control the velocity and monitor for issues? What are the best practices and which approaches to avoid? Lessons learnt from implementing configuration management at large organizations with 10k+ hosts.</p></p>
-                
-                <h4>End-to-end CI/CD with ChatOps</h4>
-                <p><p>This training introduces audience with an end-to-end CI/CD pipeline and chatops practices. During this training we:</p>
-<ul>
-<li>review the CI/CD pipeline stages and components</li>
-<li>modify a demo application to provide new functionality</li>
-<li>follow the process of application release and deployment</li>
-<li>review the approval mechanism for production release</li>
-<li>introduce an unwanted side-effect to the codebase</li>
-<li>write a new test for this side-effect, and fix the code</li>
-<li>release the new code to production</li>
-<li>review monitoring feedback loop and automatic issue ticketing</li>
-</ul></p>
-                
+                <h4>Production infrastructure: a guided tour</h4>
+                <p>A two-part tour of a fast-growing SaaS platform’s production environment, given to the whole engineering team ahead of its move to the cloud. Part one maps the landscape: application components, data stores and satellite services, and how they depend on each other. Part two goes underneath, into networks, servers and traffic flows, and visits the trouble spots: overloaded databases, backed-up queues and workers that fall over. It is told as an expedition across a fantasy map. The goal was a shared mental model of where everyone’s code runs and why production misbehaves.</p>
+                <figure>
+                    <img src="/imgs/talks/prod-infra-overview.svg" style="width: 520px" alt="High-level view of the production environment before the cloud move: load balancers in front of application components and satellite services, backed by a relational database, search, cache, message queue and file storage, with monitoring and logging alongside"/>
+                </figure>
             </div>
-        </div>    
-        
-    
+        </div>
 
     <div class="row">
         <div class="col-md-3 col-md-offset-1">
