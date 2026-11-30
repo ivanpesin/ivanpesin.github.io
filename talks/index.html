@@ -100,6 +100,26 @@
     </div>    
     
     <div class="row">
+        <div class="col-md-2 col-md-offset-1"><span class="talks-year">2024</span></div>
+        <div class="col-md-8">
+            
+            <h3>Upgrading a production database to MySQL 8, the hard way</h3>
+            <p><p>The story of moving a large production MySQL database from 5.7 to 8 before end of life: almost a year of work across four teams. The goals were a short weekend downtime, a rollback in under two hours, and queries no more than 15% slower. The first attempt failed: on version 8, queries ran fast at first and then quietly slowed down over several days, but only on instances restored from a snapshot. Months of testing, sessions with the cloud provider’s database specialists and an outside MySQL consultant traced it to a single server setting, the adaptive hash index. Because MySQL can’t be downgraded, the rollback plan replayed the new primary’s binary logs, with charset and collation rewritten, into a standby 5.7 instance. The final switchover took a few seconds, response times improved, and the database bill dropped by about 30%.</p>
+<figure>
+    <img src="/imgs/talks/mysql8-rollback.svg" alt="MySQL 8 upgrade: the application switches from the 5.7 primary to a MySQL 8 primary in a few seconds, while the new primary's binary logs are rewritten for charset and collation and replayed into a 5.7 standby kept in sync as the rollback target"/> 
+</figure>
+<p><span class="text-muted">Delivered </span>
+<u>at an engineering all-hands, co-presented with a colleague</u></p>
+<p><span class="text-muted">Audience: </span>
+<span class="label label-primary">developers</span>
+<span class="label label-primary">SAs</span>
+<span class="label label-primary">devops</span></p></p>
+            <hr style="border-top: dotted 1px black">
+            
+        </div>
+    </div>    
+    
+    <div class="row">
         <div class="col-md-2 col-md-offset-1"><span class="talks-year">2022</span></div>
         <div class="col-md-8">
             

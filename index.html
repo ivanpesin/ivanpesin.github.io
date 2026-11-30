@@ -102,6 +102,20 @@ And the mome raths outgrabe.</p></div>
         <div class="row">
             <div class="col-md-2"><b><time datetime="2026-11-30">Nov. 30, 2026</time></b></div>
             <div class="col-md-8">
+                <a href="/talks/">Talks from 2021&ndash;2024</a>
+                <div class="text-muted small">english<span class="separator"> • </span>talk</div>
+            </div>
+        </div>
+        <div class="row">
+            <div class="col-md-8 col-md-offset-2">
+                <p>Added three earlier talks: a guided tour of production infrastructure, rebuilding a release pipeline, and upgrading a production database to MySQL 8.</p>
+            </div>
+        </div>
+    </div>
+    <div class="posts-list-item">
+        <div class="row">
+            <div class="col-md-2"><b><time datetime="2026-11-30">Nov. 30, 2026</time></b></div>
+            <div class="col-md-8">
                 <a href="/talks/">Every alert gets an investigator</a>
                 <div class="text-muted small">english<span class="separator"> • </span>talk</div>
             </div>
@@ -273,22 +287,22 @@ And the mome raths outgrabe.</p></div>
     
         
         <div class="row">
+            <div class="col-md-2 col-md-offset-1"><span class="talks-year">2024</span></div>
+            <div class="col-md-8">
+                <h4>Upgrading a production database to MySQL 8, the hard way</h4>
+                <p>The story of moving a large production MySQL database from 5.7 to 8 before end of life: almost a year of work across four teams. The goals were a short weekend downtime, a rollback in under two hours, and queries no more than 15% slower. The first attempt failed: on version 8, queries ran fast at first and then quietly slowed down over several days, but only on instances restored from a snapshot. Months of testing, sessions with the cloud provider’s database specialists and an outside MySQL consultant traced it to a single server setting, the adaptive hash index. Because MySQL can’t be downgraded, the rollback plan replayed the new primary’s binary logs, with charset and collation rewritten, into a standby 5.7 instance. The final switchover took a few seconds, response times improved, and the database bill dropped by about 30%.</p>
+                <figure>
+                    <img src="/imgs/talks/mysql8-rollback.svg" style="width: 520px" alt="MySQL 8 upgrade: the application switches from the 5.7 primary to a MySQL 8 primary in a few seconds, while the new primary's binary logs are rewritten for charset and collation and replayed into a 5.7 standby kept in sync as the rollback target"/>
+                </figure>
+            </div>
+        </div>
+        <div class="row">
             <div class="col-md-2 col-md-offset-1"><span class="talks-year">2022</span></div>
             <div class="col-md-8">
                 <h4>From 14 steps to one: rebuilding a release pipeline</h4>
                 <p>How a fast-growing SaaS engineering team replaced a manual, gitflow-based release process that people actively avoided with an automatic pipeline that any engineer can use. The talk walks through the choices behind it: feature branches, a three-step release, testable deployment code, mandatory tests, and one artifact promoted through every environment. It ends with what was still slow and what comes next: merge queues, trunk-based development, and pipelines for Kubernetes and a services monorepo.</p>
                 <figure>
                     <img src="/imgs/talks/release-pipeline.svg" style="width: 520px" alt="Release pipeline: a feature branch goes through automatic build and tests and a per-PR preview environment, then merges into one versioned artifact that is deployed to staging and then automatically to production once staging succeeds"/>
-                </figure>
-            </div>
-        </div>
-        <div class="row">
-            <div class="col-md-2 col-md-offset-1"><span class="talks-year">2021</span></div>
-            <div class="col-md-8">
-                <h4>Production infrastructure: a guided tour</h4>
-                <p>A two-part tour of a fast-growing SaaS platform’s production environment, given to the whole engineering team ahead of its move to the cloud. Part one maps the landscape: application components, data stores and satellite services, and how they depend on each other. Part two goes underneath, into networks, servers and traffic flows, and visits the trouble spots: overloaded databases, backed-up queues and workers that fall over. It is told as an expedition across a fantasy map. The goal was a shared mental model of where everyone’s code runs and why production misbehaves.</p>
-                <figure>
-                    <img src="/imgs/talks/prod-infra-overview.svg" style="width: 520px" alt="High-level view of the production environment before the cloud move: load balancers in front of application components and satellite services, backed by a relational database, search, cache, message queue and file storage, with monitoring and logging alongside"/>
                 </figure>
             </div>
         </div>
